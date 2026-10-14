@@ -1,2 +1,4 @@
 .DS_Store
 wp-content/database/.ht.sqlite
+/wp-content/database
+/wp-content/uploads
