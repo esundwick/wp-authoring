@@ -1,4 +1,8 @@
 <?php
+if ( file_exists( __DIR__ . "/wp-config-local.php" ) ) {
+    require __DIR__ . "/wp-config-local.php";
+}
+
 /**
  * The base configuration for WordPress
  *
