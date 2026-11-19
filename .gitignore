@@ -2,3 +2,6 @@
 wp-content/database/.ht.sqlite
 /wp-content/database
 /wp-content/uploads
+.local/
+.superpowers/
+wp-config-local.php
