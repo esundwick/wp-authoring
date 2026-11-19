@@ -16,9 +16,26 @@ use WordPress\AiClient\Providers\OpenAiCompatibleImplementation\AbstractOpenAiCo
 
 /** Use the core transport and parser, adapting only OpenRouter's request contract. */
 class Editorial_Reviewer_OpenRouter_Free_Model extends AbstractOpenAiCompatibleTextGenerationModel {
+    /** Some callers request plain text and discard completion metadata. Reject partial output here. */
+    protected function parseResponseToGenerativeAiResult(
+        \WordPress\AiClient\Providers\Http\DTO\Response $response
+    ): \WordPress\AiClient\Results\DTO\GenerativeAiResult {
+        $result = parent::parseResponseToGenerativeAiResult( $response );
+        $candidates = $result->getCandidates();
+        if ( ! $candidates ) {
+            throw new RuntimeException( 'OpenRouter returned no completed output.' );
+        }
+        foreach ( $candidates as $candidate ) {
+            if ( ! $candidate->getFinishReason()->isStop() ) {
+                throw new RuntimeException( 'OpenRouter did not finish the response. Try a smaller selection; partial output has not been accepted.' );
+            }
+        }
+        return $result;
+    }
+
     protected function prepareResponseFormatParam( ?array $outputSchema ): array {
         if ( null === $outputSchema ) {
-            throw new InvalidArgumentException( 'Editorial review requires an output schema.' );
+            return [ 'type' => 'json_object' ];
         }
         return [
             'type' => 'json_schema',
@@ -38,12 +55,28 @@ class Editorial_Reviewer_OpenRouter_Free_Model extends AbstractOpenAiCompatibleT
         $data['model'] = 'openrouter/free';
         unset( $data['models'], $data['route'] );
         $data['provider'] = [ 'require_parameters' => true ];
+        // PHP's web execution limit can be shorter than the configured AI timeout.
+        // Leave time for WordPress to turn a transport timeout into a JSON error.
+        $options = $this->getRequestOptions();
+        $options = $options ? clone $options : new \WordPress\AiClient\Providers\Http\DTO\RequestOptions();
+        $timeout = $options->getTimeout() ?: 45;
+        $limit = (int) ini_get( 'max_execution_time' );
+        if ( $limit > 0 ) {
+            $elapsed = max( 0, microtime( true ) - (float) ( $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime( true ) ) );
+            $remaining = $limit - $elapsed - 5;
+            if ( $remaining < 1 ) {
+                throw new RuntimeException( 'Insufficient request time remains for AI generation. Please try again.' );
+            }
+            $timeout = min( $timeout, $remaining );
+        }
+        $options->setTimeout( $timeout );
+        $options->setConnectTimeout( min( $options->getConnectTimeout() ?: 10, $timeout ) );
         return new Request(
             $method,
             'https://openrouter.ai/api/v1/chat/completions',
             $headers,
             $data,
-            $this->getRequestOptions()
+            $options
         );
     }
 }
@@ -57,13 +90,13 @@ function editorial_reviewer_create_model() {
     $metadata = new ModelMetadata(
         'openrouter/free',
         'OpenRouter Free Models Router',
-        [ CapabilityEnum::textGeneration() ],
+        [ CapabilityEnum::textGeneration(), CapabilityEnum::chatHistory() ],
         [
             new SupportedOption( OptionEnum::systemInstruction() ),
             new SupportedOption( OptionEnum::maxTokens() ),
-            new SupportedOption( OptionEnum::outputMimeType(), [ 'application/json' ] ),
+            new SupportedOption( OptionEnum::outputMimeType(), [ 'text/plain', 'application/json' ] ),
             new SupportedOption( OptionEnum::outputSchema() ),
-            new SupportedOption( OptionEnum::inputModalities(), [ [ ModalityEnum::text() ] ] ),
+            new SupportedOption( OptionEnum::inputModalities(), [ [ ModalityEnum::text() ], [ ModalityEnum::text(), ModalityEnum::image() ] ] ),
             new SupportedOption( OptionEnum::outputModalities(), [ [ ModalityEnum::text() ] ] ),
         ]
     );

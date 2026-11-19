@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Editorial Reviewer
  * Description: Human-led editorial feedback on links and newsletter callouts.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 7.0
  * Requires PHP: 8.2
  */
@@ -16,3 +16,5 @@ add_action('enqueue_block_editor_assets',function(){
  wp_enqueue_script('editorial-reviewer',plugins_url('assets/editor.js',__FILE__),['editorial-review-state','wp-plugins','wp-editor','wp-element','wp-components','wp-data','wp-api-fetch'],filemtime(__DIR__.'/assets/editor.js'),true);
  wp_enqueue_style('editorial-reviewer',plugins_url('assets/editor.css',__FILE__),[], '0.1.0');
 });
+
+require __DIR__.'/includes/ai-routing.php';

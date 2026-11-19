@@ -13,6 +13,7 @@ add_filter('pre_http_request',function($pre,$args,$url){
   $GLOBALS['editorial_test_payload']=json_decode($args['body'],true);
   $GLOBALS['editorial_test_calls']=($GLOBALS['editorial_test_calls']??0)+1;
   if(($GLOBALS['editorial_test_mode']??'')==='rate_limit')return ['headers'=>['content-type'=>'application/json'],'body'=>'{"error":{"code":429,"message":"Rate limited"}}','response'=>['code'=>429,'message'=>'Too Many Requests'],'cookies'=>[]];
+  if(($GLOBALS['editorial_test_mode']??'')==='timeout')return new WP_Error('http_request_failed','cURL error 28: Operation timed out after 25000 milliseconds');
   if(($GLOBALS['editorial_test_mode']??'')==='error')return new WP_Error('test_provider_error','Fixture failure');
   $findings=['findings'=>[['category'=>'Links (test fixture)','passage'=>'Community gardens significantly improve well-being','explanation'=>'This claim would benefit from supporting research.','suggestion'=>'Link to an original study supporting the specific claim.'],['category'=>'Newsletter (test fixture)','passage'=>'Get more stories like this.','explanation'=>'The callout appears before the practical advice.','suggestion'=>'Consider moving it after the soil section, once readers have received useful advice.']]];
   $text=match($GLOBALS['editorial_test_mode']??''){ 'invalid'=>'not JSON','object'=>'{"findings":{}}','incomplete'=>'{"findings":[]}','empty'=>'{"findings":[]}', default=>wp_json_encode($findings) };

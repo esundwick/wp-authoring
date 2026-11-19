@@ -210,3 +210,13 @@ The user selected an adapter because the current OpenRouter provider may not be 
 - Keep the provider factory replaceable for later integration choices.
 
 Sources: [OpenRouter Free Router](https://openrouter.ai/docs/guides/routing/routers/free-router) and [Structured Outputs](https://openrouter.ai/docs/guides/features/structured-outputs).
+
+## 13. Editorial Notes compatibility follow-up — November 19, 2026
+
+The user reported that the AI plugin’s editorial sidebar could not review 27 blocks. Its Editorial Notes ability requested structured output via a separate builder, so it did not receive our adapter. Extend the adapter through `wpai_editorial_notes_prompt_builder` for that feature only, preserving its prompt, schema and notes workflow. The regression test exercises the registered ability’s actual builder. Other AI features remain outside this integration.
+
+## 14. Shared routing follow-up — November 19, 2026
+
+The user requested connecting the other AI tools or applying the adapter universally. Use one shared handler for all 17 text-producing tools in the installed WordPress AI plugin, preserving each tool's prompt/schema while selecting only `openrouter/free`. Include vision-to-text alt text; retain independent providers for image/audio generation. Do not enable features or alter third-party plugin files. Unknown future tools require explicit classification before routing. This is shared integration across known text hooks, not interception of every WordPress AI request.
+
+Verification includes actual prompt builders for all 17 tools, plain text and structured JSON, vision input, and preservation of independent image-output routing.

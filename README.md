@@ -2,6 +2,10 @@
 
 A local WordPress 7.1.5 install with a portable **Editorial Reviewer** plugin. Editors request feedback on links and newsletter callouts; feedback never edits or publishes the draft.
 
+## Technical handoff
+
+See [the agent handoff](docs/technical/README.md) for architecture, API contracts, shared routing, local operations, test coverage, and continuation notes.
+
 ## Start locally
 
 Requires PHP 8.2+ with SQLite/PDO SQLite, curl, mbstring, DOM and JSON. Tested with PHP 8.5.12. From this repository:
@@ -11,7 +15,7 @@ sh scripts/setup-local.sh
 sh scripts/dev.sh
 ```
 
-Open http://127.0.0.1:8080/wp-admin/ and sign in as `editorial-admin` with the password chosen during setup. Existing local login details are in ignored `.local/login.txt`. Stop the foreground server with Ctrl-C. Setup is repeatable; it will not reset a database. The local runtime suppresses PHP deprecation notices from upstream dependencies, but still reports errors and warnings.
+Open http://127.0.0.1:8080/wp-admin/ and sign in as `editorial-admin` with the password chosen during setup. Existing local login details are in ignored `.local/login.txt`. Stop the foreground server with Ctrl-C. Setup is repeatable; it will not reset a database. The local runtime suppresses PHP deprecation notices from upstream dependencies, but still reports errors and warnings. Its 60-second PHP execution budget allows the full 45-second AI request timeout.
 
 The original `wp-content/database/.ht.sqlite` is preserved. The playground uses `.local/database/playground.sqlite`; backups are in `.local/backups`. Do not run PHP's bare server without the supplied router: it blocks databases, configuration and other private paths. Local configuration is in ignored `wp-config-local.php`. This setup is for loopback development only.
 
@@ -45,8 +49,22 @@ The portable code lives in `wp-content/plugins/editorial-reviewer`. Before insta
 
 ## OpenRouter compatibility adapter
 
-`wp-content/plugins/editorial-reviewer/includes/openrouter-free.php` adapts the core WordPress AI Client for this reviewer only. It supplies the free router's structured-output capabilities, wraps the JSON schema with `name`/`strict`/`schema`, and requires parameter-compatible routing. Authentication comes from the registered OpenRouter provider through Connectors. No third-party provider files are modified. The separately installed WordPress AI plugin keeps its own model settings.
+`wp-content/plugins/editorial-reviewer/includes/openrouter-free.php` adapts the core WordPress AI Client for this reviewer and the explicitly integrated WordPress AI text tools. It supplies the free router's structured-output capabilities, wraps the JSON schema with `name`/`strict`/`schema`, and requires parameter-compatible routing. Authentication comes from the registered OpenRouter provider through Connectors. No third-party provider files are modified. All 17 current text-producing WordPress AI tools use this adapter through one shared handler in `includes/ai-routing.php`. This includes title/excerpt/slug/meta description, translation/resizing/summarization/classification, comment analysis/replies, editorial notes/updates, type-ahead, revision summaries, container labels, image prompts and alt text. Image generation and speech retain their own providers because the free router returns text only.
 
 If OpenRouter is disconnected or its provider plugin is inactive, the reviewer reports a setup error; it does not choose another provider or paid model. The single `editorial_reviewer_create_model()` factory is the replacement point for a future provider. Free model availability and response times vary; failures remain visible and are not automatically retried.
 
 References: [Free Router](https://openrouter.ai/docs/guides/routing/routers/free-router), [Structured Outputs](https://openrouter.ai/docs/guides/features/structured-outputs).
+
+### Editorial Notes connection fix (November 19, 2026)
+
+The message “Editorial notes generation failed” came from the AI plugin’s structured-output capability check, even though the saved OpenRouter connection worked. The compatibility hook now supplies the free adapter to Editorial Notes as well as the custom reviewer. Reload the editor before retrying. For a quick check, review one block first; a full-document review can issue many free-tier requests. Test the integration with `php -d error_reporting=22527 tests/editorial-notes.php` when the AI plugin and Editorial Notes feature are enabled.
+
+### Shared text routing
+
+The integration applies to the installed AI plugin's supported text prompt-builder hooks and our reviewer, not every arbitrary third-party AI plugin. It overrides these tools' model preferences with `openrouter/free`; their prompts and output schemas are preserved. Plain text, JSON with or without a schema, and text-plus-image input are supported. No new features are automatically enabled.
+
+New upstream tools require adding their text ability slug to `editorial_reviewer_ai_text_abilities()` after confirming their output type. Unknown tools are intentionally left alone. All routed tools share a maximum 45-second timeout (shortened when needed to finish before PHP’s execution limit) and 4,000-token output cap. Free models can still be rate-limited or unavailable. Incomplete responses are rejected centrally, including plain-text translations and rewrites; use a smaller selection when the output cap is reached.
+
+Run `php -d error_reporting=22527 tests/ai-routing.php` to check all 17 installed builders and request formats using the HTTP fixture. No live requests are made by this test.
+
+Recognized provider timeouts now return a specific timeout message (HTTP 504); rate limits return separate guidance (HTTP 429). A slow or unavailable free model can still fail within the 45-second request window. Requests are never retried automatically.
