@@ -1,6 +1,17 @@
 <?php
 if (!defined('ABSPATH')) exit;
 function editorial_reviewer_error($message,$status=400){return new WP_Error('editorial_review_error',$message,['status'=>$status]);}
+/** Translate provider failures without exposing raw messages, headers or credentials. */
+function editorial_reviewer_provider_error(WP_Error $error){
+ $data=$error->get_error_data();
+ if(is_array($data) && (int)($data['status']??0)===429){
+  return editorial_reviewer_error('OpenRouter’s free models have reached a rate limit. Wait before trying again; no automatic retry was made.',429);
+ }
+ if($error->get_error_code()==='prompt_network_error' && preg_match('/timed?\s*out|timeout|curl error 28/i',$error->get_error_message())){
+  return editorial_reviewer_error('The review timed out while waiting for OpenRouter’s free models. Try again later. Free-model response times vary; no automatic retry was made.',504);
+ }
+ return editorial_reviewer_error('The AI provider could not complete this review. Check the connection, quota and model support in Settings → Connectors, then try again.',502);
+}
 function editorial_reviewer_validate_findings($data){
  if(!is_array($data)||!isset($data['findings'])||!is_array($data['findings'])||!array_is_list($data['findings'])||count($data['findings'])>20) return editorial_reviewer_error('The AI returned an invalid review. Please try again.',502);
  $out=[];
@@ -42,7 +53,7 @@ function editorial_reviewer_review($request){
   $builder=wp_ai_client_prompt(wp_json_encode(['title'=>$title,'draft_block_markup'=>$content]))->using_model($model)->using_system_instruction($system)->using_request_options($options)->using_max_tokens(4000)->as_json_response($schema);
   if(!$builder->is_supported_for_text_generation())return editorial_reviewer_error('Connect an AI provider in Settings → Connectors, then try again. A model supporting structured text responses is required.',503);
   $result=$builder->generate_text_result();
-  if(is_wp_error($result))return editorial_reviewer_error('The AI provider could not complete this review. Check the connection, quota and model support in Settings → Connectors, then try again.',502);
+  if(is_wp_error($result))return editorial_reviewer_provider_error($result);
   $candidates=$result->getCandidates();
   if(count($candidates)!==1||!$candidates[0]->getFinishReason()->isStop())return editorial_reviewer_error('The AI review was incomplete. Please try again; no partial findings have been accepted.',502);
   $result=$result->toText();

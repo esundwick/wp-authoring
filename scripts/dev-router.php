@@ -1,5 +1,9 @@
 <?php
 // Development only: never serve private files through PHP's built-in server.
+// Fatal REST errors must not expose provider credentials in stack arguments.
+ini_set('zend.exception_ignore_args', '1');
+// Allow the 45-second AI request plus WordPress startup/error handling locally.
+ini_set('max_execution_time', '60');
 $root=realpath(dirname(__DIR__));
 $path=rawurldecode(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/');
 $deny=preg_match('~(?:^|/)(?:\.[^/]*|wp-config[^/]*|database|scripts|tests|docs|node_modules)(?:/|$)|\x00|\\\\~i',$path);
