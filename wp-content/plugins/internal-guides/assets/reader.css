@@ -1,0 +1,8 @@
+.internal-guides-library { max-width: 960px; }
+.internal-guide-content { background: #fff; padding: 24px 32px; margin-top: 24px; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
+.internal-guide-content img, .internal-guide-content video, .internal-guide-content iframe { max-width: 100%; }
+.internal-guide-content img { height: auto; }
+.internal-guide-content pre, .internal-guide-content .wp-block-table { overflow-x: auto; }
+.internal-guide-list { clear: both; padding-top: 16px; }
+.internal-guide-list li { background: #fff; border: 1px solid #dcdcde; margin: 0 0 8px; }
+.internal-guide-list a { display: block; padding: 16px; font-size: 16px; }
