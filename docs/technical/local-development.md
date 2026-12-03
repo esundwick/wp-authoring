@@ -46,6 +46,8 @@ php -d error_reporting=22527 .local/tools/wp-cli.phar option get editorial_playg
 
 Original data, uploads, local config, keys, and backups must remain outside Git. Back up the actual database before migrations. Ignored files are still local files; do not remove `.local` as routine cleanup.
 
+Studio can regenerate machine-specific configuration. Keep database-name overrides and debug settings in ignored `wp-config-local.php`; the tracked `wp-config.php` accepts a local `DB_NAME` override. The generated `wp-content/mu-plugins/99-studio-loader.php`, `wp-content/debug.log`, and WordPress upgrade working directories are also ignored. Keep these files on disk when cleaning Git status. The SQLite drop-in (`wp-content/db.php`) and SQLite integration source remain tracked dependencies; review their updates separately.
+
 ## Development server
 
 `scripts/dev.sh` launches PHP on `127.0.0.1:8080` with `scripts/dev-router.php`. Stop the foreground process with Ctrl-C. Error reporting suppresses upstream deprecation notices, not ordinary errors/warnings. The router sets a 60-second PHP execution budget on each request so the AI transport can use its full 45-second timeout. This takes effect on the next request without restarting the server; it is local runtime configuration, not a production plugin override.
