@@ -139,7 +139,7 @@ if ( ! class_exists( 'acf_form_taxonomy' ) ) :
 				// loop
 				foreach ( $field_groups as $field_group ) {
 						$fields = acf_get_fields( $field_group );
-						acf_render_fields( $fields, $post_id, 'div', 'field' );
+						acf_render_fields( $fields, $post_id, 'div', 'field', array( 'render_id' => $post_id . '/' . $taxonomy ) );
 				}
 
 				// wrap
@@ -184,16 +184,16 @@ if ( ! class_exists( 'acf_form_taxonomy' ) ) :
 
 				foreach ( $field_groups as $field_group ) {
 
-						// title
-					if ( $field_group['style'] == 'default' ) {
-						echo '<h2>' . esc_html( $field_group['title'] ) . '</h2>';
+					// title
+					if ( 'default' === $field_group['style'] ) {
+						echo '<h2>' . acf_esc_html( acf_get_field_group_title( $field_group ) ) . '</h2>';
 					}
 
-						// fields
-						echo '<table class="form-table">';
+					// fields
+					echo '<table class="form-table">';
 					$fields = acf_get_fields( $field_group );
 					acf_render_fields( $fields, $post_id, 'tr', 'field' );
-						echo '</table>';
+					echo '</table>';
 				}
 			}
 		}
@@ -313,6 +313,16 @@ if ( ! class_exists( 'acf_form_taxonomy' ) ) :
 				return $term_id;
 			}
 
+			// Only accept fields rendered for this term (or the taxonomy's Add form), or from field groups located on the taxonomy.
+			acf_restrict_save_input(
+				array(
+					'context'    => 'taxonomy',
+					'post_id'    => $post_id,
+					'render_ids' => array( current_action() === 'create_term' ? 'term_0/' . $taxonomy : $post_id ),
+					'screen'     => array( 'taxonomy' => $taxonomy ),
+				)
+			);
+
 			// validate and show errors
 			acf_validate_save_post( true );
 
@@ -342,13 +352,9 @@ if ( ! class_exists( 'acf_form_taxonomy' ) ) :
 			global $wpdb;
 
 			// vars
-			$search  = $taxonomy . '_' . $term . '_%';
-			$_search = '_' . $search;
-
-			// escape '_'
-			// http://stackoverflow.com/questions/2300285/how-do-i-escape-in-sql-server
-			$search  = str_replace( '_', '\_', $search );
-			$_search = str_replace( '_', '\_', $_search );
+			// esc_like() escapes %, _ and \ for the LIKE clause; append the trailing wildcard.
+			$search  = $wpdb->esc_like( "{$taxonomy}_{$term}_" ) . '%';
+			$_search = $wpdb->esc_like( "_{$taxonomy}_{$term}_" ) . '%';
 
 			// delete
 			$result = $wpdb->query(

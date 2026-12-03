@@ -13,7 +13,7 @@ return array(
     'ReactPress\\Includes\\Activator' => $baseDir . '/includes/Activator.php',
     'ReactPress\\Includes\\Core' => $baseDir . '/includes/Core.php',
     'ReactPress\\Includes\\Deactivator' => $baseDir . '/includes/Deactivator.php',
-    'ReactPress\\Includes\\I18n' => $baseDir . '/includes/I18n.php',
     'ReactPress\\Includes\\Loader' => $baseDir . '/includes/Loader.php',
+    'ReactPress\\Includes\\PostFrontend' => $baseDir . '/includes/PostFrontend.php',
     'ReactPress\\User\\User' => $baseDir . '/public/User.php',
 );

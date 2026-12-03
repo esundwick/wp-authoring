@@ -1,34 +1,34 @@
 /**
  * External dependencies.
  */
-import classnames from 'classnames/dedupe';
+
 import {
-	DndContext,
 	closestCenter,
+	DndContext,
 	useSensor,
 	useSensors,
 } from '@dnd-kit/core';
 import {
 	SortableContext,
-	verticalListSortingStrategy,
 	useSortable,
+	verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-
+import { Button, Tooltip } from '@wordpress/components';
+import { withInstanceId } from '@wordpress/compose';
+import { useEffect, useState } from '@wordpress/element';
 /**
  * WordPress dependencies.
  */
 import { __ } from '@wordpress/i18n';
-import { useEffect, useState } from '@wordpress/element';
-import { Button, ButtonGroup, Tooltip } from '@wordpress/components';
-import { withInstanceId } from '@wordpress/compose';
+import classnames from 'classnames/dedupe';
 
 /**
  * Internal dependencies
  */
 import CustomPointerSensor from '../../assets/utils/dnd-kit-custom-pointer-sensor';
 
-const RepeaterItem = function (props) {
+const RepeaterItem = (props) => {
 	const {
 		attributes,
 		listeners,
@@ -60,7 +60,15 @@ const RepeaterItem = function (props) {
 					props.active ? ' lzb-gutenberg-repeater-btn-active' : ''
 				}`}
 				onClick={props.onToggle}
-				onKeyDown={() => {}}
+				onKeyDown={(e) => {
+					// Keys pressed on the nested drag/duplicate/remove buttons are theirs.
+					if (
+						e.target === e.currentTarget &&
+						(e.key === 'Enter' || e.key === ' ')
+					) {
+						props.onToggle(e);
+					}
+				}}
 				role="button"
 				tabIndex={0}
 			>
@@ -89,7 +97,7 @@ const RepeaterItem = function (props) {
 				/>
 				{!props.controlData.rows_max ||
 				props.count < props.controlData.rows_max ? (
-					// eslint-disable-next-line react/button-has-type
+					// biome-ignore lint/a11y/useButtonType: intentional opt-out kept from ESLint.
 					<button
 						className="lzb-gutenberg-repeater-btn-duplicate"
 						onClick={props.onDuplicate}
@@ -119,7 +127,7 @@ const RepeaterItem = function (props) {
 				) : null}
 				{!props.controlData.rows_min ||
 				props.count > props.controlData.rows_min ? (
-					// eslint-disable-next-line react/button-has-type
+					// biome-ignore lint/a11y/useButtonType: intentional opt-out kept from ESLint.
 					<button
 						className="lzb-gutenberg-repeater-btn-remove"
 						onClick={props.onRemove}
@@ -329,7 +337,11 @@ function RepeaterControl(props) {
 					</div>
 				) : null}
 			</DndContext>
-			<ButtonGroup className="lzb-gutenberg-repeater-options">
+			<div
+				role="group"
+				aria-label={__('Repeater actions', 'lazy-blocks')}
+				className="components-button-group lzb-gutenberg-repeater-options"
+			>
 				<Button
 					variant="secondary"
 					size="compact"
@@ -380,7 +392,7 @@ function RepeaterControl(props) {
 				) : (
 					''
 				)}
-			</ButtonGroup>
+			</div>
 		</div>
 	);
 }

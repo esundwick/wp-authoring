@@ -10,6 +10,9 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 # Register addons.
 add_action( 'members_register_addons', 'members_register_default_addons', 5 );
@@ -71,43 +74,4 @@ function members_get_addons() {
 function members_register_addon( $name, $args = array() ) {
 
 	members_addon_registry()->register( $name, new \Members\Addon( $name, $args ) );
-}
-
-/**
- * Unregisters a addon.
- *
- * @since  2.0.0
- * @access public
- * @param  string  $name
- * @return void
- */
-function members_unregister_addon( $name ) {
-
-	members_addon_registry()->unregister( $name );
-}
-
-/**
- * Returns a addon object.
- *
- * @since  2.0.0
- * @access public
- * @param  string  $name
- * @return object
- */
-function members_get_addon( $name ) {
-
-	return members_addon_registry()->get( $name );
-}
-
-/**
- * Checks if a addon object exists.
- *
- * @since  2.0.0
- * @access public
- * @param  string  $name
- * @return bool
- */
-function members_addon_exists( $name ) {
-
-	return members_addon_registry()->exists( $name );
 }

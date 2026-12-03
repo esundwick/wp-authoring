@@ -2,7 +2,8 @@
 /**
  * Plugin Name:  Lazy Blocks
  * Description:  Easily create custom blocks and custom meta fields for Gutenberg without hard coding.
- * Version:      4.0.3
+ * Version:      4.5.2
+ * Plugin URI:   https://www.lazyblocks.com/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=byline
  * Author:       Lazy Blocks Team
  * Author URI:   https://www.lazyblocks.com/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=byline
  * License:      GPLv2 or later
@@ -16,8 +17,45 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/*
+ * Lazy Blocks Pro carries its own copy of this core, so only one of the two may run.
+ * Which copy PHP reaches first depends on the order WordPress includes plugins in,
+ * and that order is not ours to pick: network-activated plugins come before
+ * site-activated ones, and a third party can reorder `active_plugins`. So the
+ * standalone plugin steps aside on its own whenever the Pro plugin is active,
+ * before it defines anything at all.
+ *
+ * Only the activated plugin steps aside. The copy inside the Pro plugin, and any
+ * copy included from a theme or another plugin, is not in the list below and keeps
+ * loading as before.
+ *
+ * @see https://www.lazyblocks.com/docs/examples/include-lazy-blocks-within-theme-or-plugin/
+ */
+$lzb_active_plugins = (array) get_option( 'active_plugins', array() );
+
+if ( is_multisite() ) {
+	$lzb_active_plugins = array_merge(
+		$lzb_active_plugins,
+		array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) )
+	);
+}
+
+if (
+	in_array( plugin_basename( __FILE__ ), $lzb_active_plugins, true ) &&
+	in_array( 'lazy-blocks-pro/lazy-blocks-pro.php', $lzb_active_plugins, true ) &&
+	// `active_plugins` goes on naming a plugin whose directory was removed by hand
+	// and WordPress simply skips it, so stepping aside for one of those would leave
+	// the site with neither plugin.
+	file_exists( WP_PLUGIN_DIR . '/lazy-blocks-pro/lazy-blocks-pro.php' )
+) {
+	unset( $lzb_active_plugins );
+	return;
+}
+
+unset( $lzb_active_plugins );
+
 if ( ! defined( 'LAZY_BLOCKS_VERSION' ) ) {
-	define( 'LAZY_BLOCKS_VERSION', '4.0.3' );
+	define( 'LAZY_BLOCKS_VERSION', '4.5.2' );
 }
 
 if ( ! class_exists( 'LazyBlocks' ) ) :
@@ -118,6 +156,10 @@ if ( ! class_exists( 'LazyBlocks' ) ) :
 		 * Activation Hook
 		 */
 		public function activation_hook() {
+			if ( $this->blocks ) {
+				$this->blocks->sync_role_caps();
+			}
+
 			LazyBlocks_Dummy::add();
 		}
 
@@ -242,6 +284,7 @@ if ( ! class_exists( 'LazyBlocks' ) ) :
 			require_once $this->plugin_path() . '/classes/class-templates.php';
 			require_once $this->plugin_path() . '/classes/class-tools.php';
 			require_once $this->plugin_path() . '/classes/class-rest.php';
+			require_once $this->plugin_path() . '/classes/class-abilities.php';
 			require_once $this->plugin_path() . '/classes/class-dummy.php';
 			require_once $this->plugin_path() . '/classes/class-force-gutenberg.php';
 			require_once $this->plugin_path() . '/classes/class-deactivate-duplicate-plugin.php';

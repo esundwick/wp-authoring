@@ -40,6 +40,7 @@ if ( ! class_exists( 'acf_field_image' ) ) :
 
 			// filters
 			add_filter( 'get_media_item_args', array( $this, 'get_media_item_args' ) );
+			add_filter( 'acf/validate_attachment/type=image', 'acf_validate_is_image_attachment', 10, 5 );
 		}
 
 
@@ -127,29 +128,43 @@ if ( ! class_exists( 'acf_field_image' ) ) :
 				)
 			);
 			?>
-	<div class="show-if-value image-wrap" style="max-width: <?php echo esc_attr( $size_w ); ?>">
+	<div class="show-if-value image-wrap" style="max-width: <?php echo esc_attr( $size_w ); ?>" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Selected image. Press tab to access image options.', 'secure-custom-fields' ); ?>">
 		<img <?php echo acf_esc_attrs( $img_attrs ); ?> />
 		<div class="acf-actions -hover">
-			<?php if ( $uploader !== 'basic' ) : ?>
-			<a class="acf-icon -pencil dark" data-name="edit" href="#" title="<?php esc_attr_e( 'Edit', 'secure-custom-fields' ); ?>"></a>
+			<?php if ( 'basic' !== $uploader ) : ?>
+			<a class="acf-icon -pencil dark" data-name="edit" href="#" title="<?php esc_attr_e( 'Edit', 'secure-custom-fields' ); ?>" aria-label="<?php esc_attr_e( 'Edit image', 'secure-custom-fields' ); ?>"></a>
 			<?php endif; ?>
-			<a class="acf-icon -cancel dark" data-name="remove" href="#" title="<?php esc_attr_e( 'Remove', 'secure-custom-fields' ); ?>"></a>
+			<a class="acf-icon -cancel dark" data-name="remove" href="#" title="<?php esc_attr_e( 'Remove', 'secure-custom-fields' ); ?>" aria-label="<?php esc_attr_e( 'Remove image', 'secure-custom-fields' ); ?>"></a>
 		</div>
 	</div>
 	<div class="hide-if-value">
-			<?php if ( $uploader === 'basic' ) : ?>
+			<?php if ( 'basic' === $uploader ) : ?>
 				<?php if ( $field['value'] && ! is_numeric( $field['value'] ) ) : ?>
 				<div class="acf-error-message"><p><?php echo acf_esc_html( $field['value'] ); ?></p></div>
 			<?php endif; ?>
 			<label class="acf-basic-uploader">
 				<?php
-				acf_file_input(
-					array(
-						'name' => $field['name'],
-						'id'   => $field['id'],
-						'key'  => $field['key'],
-					)
+				$args = array(
+					'name' => $field['name'],
+					'id'   => $field['id'],
+					'key'  => $field['key'],
 				);
+
+				if ( ! empty( $field['mime_types'] ) ) {
+					$extensions        = str_replace( array( ' ', '.' ), '', $field['mime_types'] );
+					$extensions        = array_filter( explode( ',', $extensions ) );
+					$accept_extensions = array();
+
+					foreach ( $extensions as $extension ) {
+						$accept_extensions[] = '.' . $extension;
+					}
+
+					$args['accept'] = implode( ',', $accept_extensions );
+				} else {
+					$args['accept'] = 'image/*';
+				}
+
+				acf_file_input( $args );
 				?>
 			</label>
 		<?php else : ?>
@@ -422,6 +437,18 @@ if ( ! class_exists( 'acf_field_image' ) ) :
 		 * @return boolean The validity status.
 		 */
 		public function validate_value( $valid, $value, $field, $input ) {
+			if ( true !== $valid ) {
+				return $valid;
+			}
+
+			if ( empty( $value ) ) {
+				return $valid;
+			}
+
+			if ( is_numeric( $value ) && ! wp_attachment_is_image( $value ) ) {
+				return __( 'File must be a valid image.', 'secure-custom-fields' );
+			}
+
 			return acf_get_field_type( 'file' )->validate_value( $valid, $value, $field, $input );
 		}
 
@@ -450,13 +477,95 @@ if ( ! class_exists( 'acf_field_image' ) ) :
 		/**
 		 * Apply basic formatting to prepare the value for default REST output.
 		 *
+		 * @since ACF 5.0.0
+		 * @since SCF 6.8.0 Now respects the return_format field setting.
+		 *
 		 * @param  mixed          $value   The field value
 		 * @param  string|integer $post_id The post ID
 		 * @param  array          $field   The field array
-		 * @return mixed
+		 * @return mixed The formatted value based on return_format setting.
 		 */
 		public function format_value_for_rest( $value, $post_id, array $field ) {
-			return acf_format_numerics( $value );
+			return $this->format_value( $value, $post_id, $field );
+		}
+
+		/**
+		 * Formats the field value for JSON-LD output.
+		 *
+		 * @since 6.8.0
+		 *
+		 * @param mixed          $value   The value of the field.
+		 * @param integer|string $post_id The ID of the post.
+		 * @param array          $field   The field array.
+		 * @return mixed
+		 */
+		public function format_value_for_jsonld( $value, $post_id, $field ) {
+			if ( empty( $value ) ) {
+				return null;
+			}
+
+			// Get output format with fallback.
+			$output_format = $field['schema_output_format'] ?? '';
+			if ( empty( $output_format ) ) {
+				$property      = $field['schema_property'] ?? '';
+				$output_format = \SCF\AI\GEO\Schema::get_default_output_format( $this->name, $property );
+			}
+
+			// Get the attachment ID.
+			$attachment_id = is_array( $value ) ? ( $value['ID'] ?? 0 ) : (int) $value;
+			if ( ! $attachment_id ) {
+				return null;
+			}
+
+			$url = wp_get_attachment_url( $attachment_id );
+			if ( ! $url ) {
+				return null;
+			}
+
+			// URL format - just return the URL string.
+			if ( 'URL' === $output_format ) {
+				return $url;
+			}
+
+			// ImageObject format - return structured object.
+			$image_object = array(
+				'@type' => 'ImageObject',
+				'url'   => $url,
+			);
+
+			// Add dimensions if available.
+			$metadata = wp_get_attachment_metadata( $attachment_id );
+			if ( ! empty( $metadata['width'] ) ) {
+				$image_object['width'] = (int) $metadata['width'];
+			}
+			if ( ! empty( $metadata['height'] ) ) {
+				$image_object['height'] = (int) $metadata['height'];
+			}
+
+			// Add caption/alt text if available.
+			$alt = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+			if ( $alt ) {
+				$image_object['caption'] = $alt;
+			}
+
+			// Add name from attachment title.
+			$attachment = get_post( $attachment_id );
+			if ( $attachment && $attachment->post_title ) {
+				$image_object['name'] = $attachment->post_title;
+			}
+
+			return $image_object;
+		}
+
+		/**
+		 * Returns an array of JSON-LD Property output types that are supported by this field type.
+		 *
+		 * @since 6.8
+		 *
+		 * @return string[]
+		 */
+		public function get_jsonld_output_types(): array {
+			return array( 'ImageObject', 'URL' );
 		}
 	}
 

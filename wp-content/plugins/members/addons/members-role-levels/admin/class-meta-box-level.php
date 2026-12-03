@@ -9,6 +9,9 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 /**
  * Role level meta box.
@@ -54,7 +57,7 @@ final class Members_Role_Levels_Meta_Box_Level {
 	 */
 	public function load() {
 
-		add_action( 'add_meta_boxes', array( $this, 'add_meta_boxes' ) );
+		add_action( 'members_add_role_meta_boxes', array( $this, 'add_meta_boxes' ) );
 	}
 
 	/**
@@ -96,7 +99,8 @@ final class Members_Role_Levels_Meta_Box_Level {
 				$role_level = $_POST['mrl-role-level'];
 
 			// If we're cloning a new role.
-			else if ( isset( $_GET['page'] ) && 'role-new' === $_GET['page'] && ! empty( $_GET['clone'] ) )
+			// The Add New Role screen's slug is `members`.
+			else if ( isset( $_GET['page'] ) && 'members' === $_GET['page'] && ! empty( $_GET['clone'] ) )
 				$role_level = mrl_get_role_level( members_sanitize_role( $_GET['clone'] ) );
 		}
 

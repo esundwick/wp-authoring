@@ -6,7 +6,7 @@
  * @package wordpress/secure-custom-fields
  */
 
-namespace ACF\Blocks;
+namespace SCF\Blocks;
 
 // Exit if accessed directly.
 defined( 'ABSPATH' ) || exit;
@@ -35,7 +35,7 @@ class Bindings {
 			register_block_bindings_source(
 				'acf/field',
 				array(
-					'label'              => _x( 'SCF Fields', 'The core SCF block binding source name for fields on the current page', 'secure-custom-fields' ),
+					'label'              => _x( 'Custom Fields', 'The core SCF block binding source name for fields on the current page', 'secure-custom-fields' ),
 					'get_value_callback' => array( $this, 'get_value' ),
 					'uses_context'       => array( 'postId', 'postType' ),
 				)
@@ -57,7 +57,14 @@ class Bindings {
 		if ( ! isset( $source_attrs['key'] ) || ! is_string( $source_attrs['key'] ) ) {
 			$value = '';
 		} else {
-			$field = get_field_object( $source_attrs['key'], false, true, true, true );
+			$post_id = acf_get_valid_post_id( false );
+
+			// Don't output fields of a password-protected post until the password has been entered.
+			if ( acf_post_password_required( $post_id ) ) {
+				return '';
+			}
+
+			$field = get_field_object( $source_attrs['key'], $post_id, true, true, true );
 
 			if ( ! $field ) {
 				return '';
@@ -79,33 +86,33 @@ class Bindings {
 				}
 			}
 
+			$value = $field['value'];
+
+			// Reduce User data to IDs. The escaped value is rebuilt from the reduced value, as escaping turns user objects into false.
+			if ( acf_bindings_should_reduce_user_data( $field, $post_id, 'bindings' ) ) {
+				$value = acf_bindings_reduce_user_value( acf_format_value( acf_get_value( $post_id, $field ), $post_id, $field ), $field );
+				$value = map_deep( $value, 'acf_esc_html' );
+			}
+
 			switch ( $attribute_name ) {
 				case 'id':
 				case 'alt':
 				case 'title':
 					// The value is in the field of the same name.
-					$value = $field['value'][ $attribute_name ] ?? '';
+					$value = is_array( $value ) ? acf_bindings_flatten_value( $value[ $attribute_name ] ?? '' ) : '';
 					break;
 				case 'url':
-					// The URL is the field value.
-					$value = $field['value']['url'] ?? $field['value'] ?? '';
+					// The URL is in the array returned by media-like fields. Scalar URL-like fields use the field value directly.
+					$value = acf_bindings_flatten_value( is_array( $value ) ? $value['url'] ?? '' : $value );
 					break;
 				case 'rel':
 					// Handle checkbox field for rel attribute by joining array values.
-					if ( is_array( $field['value'] ) ) {
-						$value = implode( ' ', $field['value'] );
-					} else {
-						$value = $field['value'] ?? '';
-					}
+					$value = is_array( $value ) ? implode( ' ', array_filter( $value, 'is_scalar' ) ) : acf_bindings_flatten_value( $value );
 					break;
 				default:
-					$value = $field['value'];
-
-					if ( is_array( $value ) ) {
-						$value = wp_json_encode( $value );
-					} elseif ( ! is_scalar( $value ) && null !== $value ) {
-						$value = '';
-					}
+					// Anything we can't output as a string would throw an error, so it's returned as null for safety.
+					$flat_value = acf_bindings_flatten_value( $value );
+					$value      = is_array( $value ) && null !== $flat_value ? wp_json_encode( $value ) : $flat_value;
 			}
 		}
 

@@ -9,6 +9,9 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 /**
  * Removes the `level_` prefix from a role level to return the numeric version.
@@ -91,6 +94,10 @@ function mrl_get_role_level( $role ) {
 	// Make sure we have the role object.
 	if ( ! is_object( $role ) )
 		$role = get_role( $role );
+
+	// Bail if the role doesn't exist.
+	if ( ! $role )
+		return '';
 
 	// Get all the role's levels.
 	$levels = array_intersect( array_keys( $role->capabilities ), array_keys( mrl_get_role_levels() ) );

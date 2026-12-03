@@ -1,25 +1,32 @@
-# Copyright (C) 2025 Lazy Blocks Team
+# Copyright (C) 2026 Lazy Blocks Team
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Lazy Blocks 4.0.3\n"
+"Project-Id-Version: Lazy Blocks 4.5.2\n"
 "Report-Msgid-Bugs-To: https://github.com/nk-crew/lazyblocks/issues\n"
 "Last-Translator: Lazy Blocks Team\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2025-07-07T13:08:17+00:00\n"
+"POT-Creation-Date: 2026-11-17T16:19:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: lazy-blocks\n"
 
 #. Plugin Name of the plugin
 #: lazy-blocks.php
-#: classes/class-admin.php:252
-#: classes/class-blocks.php:187
-#: classes/class-blocks.php:1222
+#: classes/class-abilities.php:54
+#: classes/class-admin.php:240
+#: classes/class-blocks.php:334
+#: classes/class-blocks.php:1716
 msgid "Lazy Blocks"
+msgstr ""
+
+#. Plugin URI of the plugin
+#. Author URI of the plugin
+#: lazy-blocks.php
+msgid "https://www.lazyblocks.com/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=byline"
 msgstr ""
 
 #. Description of the plugin
@@ -32,9 +39,79 @@ msgstr ""
 msgid "Lazy Blocks Team"
 msgstr ""
 
-#. Author URI of the plugin
-#: lazy-blocks.php
-msgid "https://www.lazyblocks.com/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=byline"
+#: classes/class-abilities.php:55
+msgid "Abilities that read and manage blocks made in the Lazy Blocks builder."
+msgstr ""
+
+#: classes/class-abilities.php:69
+msgid "List Lazy Blocks"
+msgstr ""
+
+#: classes/class-abilities.php:70
+msgid "Returns the blocks made in the Lazy Blocks builder with their ID, title, status and slug."
+msgstr ""
+
+#: classes/class-abilities.php:103
+msgid "Get Lazy Block"
+msgstr ""
+
+#: classes/class-abilities.php:104
+msgid "Returns one Lazy Blocks block with all its builder data: controls, code, supports, styles and condition."
+msgstr ""
+
+#: classes/class-abilities.php:111
+#: classes/class-abilities.php:162
+msgid "Block post ID."
+msgstr ""
+
+#: classes/class-abilities.php:128
+msgid "Create Lazy Block"
+msgstr ""
+
+#: classes/class-abilities.php:129
+msgid "Creates and publishes a new Lazy Blocks block. Data keys not given take the builder defaults."
+msgstr ""
+
+#: classes/class-abilities.php:136
+msgid "Block title."
+msgstr ""
+
+#: classes/class-abilities.php:154
+msgid "Update Lazy Block"
+msgstr ""
+
+#: classes/class-abilities.php:155
+msgid "Updates the title or builder data of a Lazy Blocks block. Only the given top-level data keys change, and each given key is replaced whole: a given controls or supports object replaces the stored one instead of merging into it."
+msgstr ""
+
+#: classes/class-abilities.php:167
+msgid "New block title."
+msgstr ""
+
+#. translators: %s: comma-separated list of data keys.
+#: classes/class-abilities.php:225
+#, php-format
+msgid "Block builder data. Keys: %s."
+msgstr ""
+
+#: classes/class-abilities.php:234
+msgid "Comma-separated keywords."
+msgstr ""
+
+#: classes/class-abilities.php:239
+msgid "Controls keyed by control ID."
+msgstr ""
+
+#: classes/class-abilities.php:451
+msgid "Block slug must include only lowercase alphanumeric characters or dashes, and start with a letter."
+msgstr ""
+
+#: classes/class-abilities.php:494
+msgid "Another block already uses this slug."
+msgstr ""
+
+#: classes/class-abilities.php:515
+msgid "Block not found."
 msgstr ""
 
 #: classes/class-admin.php:43
@@ -47,97 +124,110 @@ msgstr ""
 msgid "Go Pro"
 msgstr ""
 
-#: classes/class-admin.php:286
+#: classes/class-admin.php:274
 msgid "and"
 msgstr ""
 
-#: classes/class-blocks.php:109
-#: classes/class-blocks.php:127
+#: classes/class-blocks.php:256
+#: classes/class-blocks.php:274
 msgid "Inactive"
 msgstr ""
 
-#: classes/class-blocks.php:136
+#: classes/class-blocks.php:283
 msgid "Active"
 msgstr ""
 
-#: classes/class-blocks.php:188
-#: classes/class-blocks.php:189
+#: classes/class-blocks.php:335
+#: classes/class-blocks.php:336
 msgid "Blocks"
 msgstr ""
 
-#: classes/class-blocks.php:190
+#: classes/class-blocks.php:337
 #: assets/components/document-tabs/index.js:62
 #: assets/components/document-tabs/index.js:64
 msgid "Block"
 msgstr ""
 
-#: classes/class-blocks.php:191
+#: classes/class-blocks.php:338
 msgid "Add Block"
 msgstr ""
 
 #. translators: %1$ - post title.
-#: classes/class-blocks.php:360
+#: classes/class-blocks.php:542
 #, php-format
 msgid "Duplicate “%1$s”"
 msgstr ""
 
-#: classes/class-blocks.php:363
-#: assets/block-builder/boxes/controls/control.js:211
+#: classes/class-blocks.php:545
+#: assets/block-builder/boxes/controls/control.js:376
 msgid "Duplicate"
 msgstr ""
 
 #. translators: %1$ - post title.
-#: classes/class-blocks.php:374
+#: classes/class-blocks.php:557
 #, php-format
 msgid "Export “%1$s”"
 msgstr ""
 
-#: classes/class-blocks.php:377
-#: classes/class-blocks.php:412
+#: classes/class-blocks.php:560
+#: classes/class-blocks.php:595
 msgid "Export"
 msgstr ""
 
 #. translators: %1$ - post title.
-#: classes/class-blocks.php:389
+#: classes/class-blocks.php:572
 #, php-format
 msgid "Deactivate “%1$s”"
 msgstr ""
 
 #. translators: %1$ - post title.
-#: classes/class-blocks.php:389
+#: classes/class-blocks.php:572
 #, php-format
 msgid "Activate “%1$s”"
 msgstr ""
 
-#: classes/class-blocks.php:393
-#: classes/class-blocks.php:416
+#: classes/class-blocks.php:576
+#: classes/class-blocks.php:599
 msgid "Deactivate"
 msgstr ""
 
-#: classes/class-blocks.php:393
-#: classes/class-blocks.php:414
+#: classes/class-blocks.php:576
+#: classes/class-blocks.php:597
 msgid "Activate"
 msgstr ""
 
-#: classes/class-blocks.php:456
-#: assets/block-builder/boxes/general/index.js:179
+#: classes/class-blocks.php:639
 msgid "Icon"
 msgstr ""
 
-#: classes/class-blocks.php:458
-#: assets/block-builder/boxes/general/index.js:46
+#: classes/class-blocks.php:641
+#: assets/block-builder/boxes/general/index.js:50
+#: assets/block-builder/boxes/general/index.js:327
 msgid "Slug"
 msgstr ""
 
-#: classes/class-blocks.php:459
-#: assets/block-builder/boxes/general/index.js:94
+#: classes/class-blocks.php:642
+#: assets/block-builder/boxes/general/index.js:98
 msgid "Category"
 msgstr ""
 
-#: classes/class-blocks.php:460
-#: assets/block-builder/boxes/general/index.js:213
-#: assets/block-builder/boxes/wizard/index.js:276
+#: classes/class-blocks.php:643
+#: assets/block-builder/boxes/general/index.js:365
+#: assets/block-builder/boxes/wizard/index.js:300
 msgid "Description"
+msgstr ""
+
+#: classes/class-blocks.php:1626
+msgid "Lazy Blocks cache has been cleared."
+msgstr ""
+
+#: classes/class-blocks.php:1646
+msgid "Clear Cache"
+msgstr ""
+
+#: classes/class-blocks.php:2132
+#: classes/class-rest.php:235
+msgid "Not allowed to execute PHP code."
 msgstr ""
 
 #: classes/class-controls.php:41
@@ -146,7 +236,7 @@ msgid "Basic"
 msgstr ""
 
 #: classes/class-controls.php:42
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:73
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:53
 msgid "Content"
 msgstr ""
 
@@ -159,7 +249,9 @@ msgid "Advanced"
 msgstr ""
 
 #: classes/class-controls.php:45
-#: assets/block-builder/boxes/supports/index.js:325
+#: assets/block-builder/boxes/selected-control-settings/index.js:130
+#: assets/block-builder/boxes/supports/index.js:659
+#: assets/block-builder/boxes/supports/index.js:664
 msgid "Layout"
 msgstr ""
 
@@ -167,12 +259,8 @@ msgstr ""
 msgid "Deprecated"
 msgstr ""
 
-#: classes/class-deactivate-duplicate-plugin.php:69
-msgid "Lazy Blocks and Lazy Blocks Pro should not be active at the same time. We've automatically deactivated Lazy Blocks."
-msgstr ""
-
-#: classes/class-deactivate-duplicate-plugin.php:71
-msgid "Lazy Blocks and Lazy Blocks Pro should not be active at the same time. We've automatically deactivated Lazy Blocks Pro."
+#: classes/class-deactivate-duplicate-plugin.php:110
+msgid "This version of Lazy Blocks is too old to run next to Lazy Blocks Pro. We've automatically deactivated Lazy Blocks."
 msgstr ""
 
 #. translators: 1: WordPress hook name, 2: Version number, 3: Alternative hook name.
@@ -202,16 +290,28 @@ msgid "Sorry, you are not allowed to read Gutenberg blocks data."
 msgstr ""
 
 #: classes/class-rest.php:158
-#: classes/class-rest.php:182
+#: classes/class-rest.php:190
 msgid "Sorry, you are not allowed to read Gutenberg blocks data as this user."
 msgstr ""
 
-#: classes/class-rest.php:236
+#: classes/class-rest.php:177
+msgid "Sorry, you are not allowed to update this block data."
+msgstr ""
+
+#: classes/class-rest.php:213
+msgid "Sorry, you are not allowed to read icons as this user."
+msgstr ""
+
+#: classes/class-rest.php:225
+msgid "Sorry, you are not allowed to preview blocks in the block builder."
+msgstr ""
+
+#: classes/class-rest.php:280
 msgid "Invalid block."
 msgstr ""
 
-#: classes/class-rest.php:244
-#: classes/class-rest.php:379
+#: classes/class-rest.php:288
+#: classes/class-rest.php:441
 msgid "Render callback is not specified."
 msgstr ""
 
@@ -229,7 +329,7 @@ msgid "Post Types"
 msgstr ""
 
 #: classes/class-templates.php:312
-#: assets/admin/templates/index.js:193
+#: assets/admin/templates/index.js:191
 msgid "Template Lock"
 msgstr ""
 
@@ -248,19 +348,19 @@ msgid "Export / Import"
 msgstr ""
 
 #. translators: %s - block title.
-#: classes/class-tools.php:330
+#: classes/class-tools.php:356
 #, php-format
 msgid "Block \"%s\" activated successfully."
 msgstr ""
 
 #. translators: %s - block title.
-#: classes/class-tools.php:330
+#: classes/class-tools.php:356
 #, php-format
 msgid "Block \"%s\" deactivated successfully."
 msgstr ""
 
 #. translators: %s - number of blocks.
-#: classes/class-tools.php:333
+#: classes/class-tools.php:359
 #, php-format
 msgid "Activated %s block"
 msgid_plural "Activated %s blocks"
@@ -268,31 +368,31 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s - number of blocks.
-#: classes/class-tools.php:333
+#: classes/class-tools.php:359
 #, php-format
 msgid "Deactivated %s block"
 msgid_plural "Deactivated %s blocks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/class-tools.php:372
+#: classes/class-tools.php:398
 msgid "No file selected"
 msgstr ""
 
-#: classes/class-tools.php:382
+#: classes/class-tools.php:408
 msgid "Error uploading file. Please try again"
 msgstr ""
 
-#: classes/class-tools.php:388
+#: classes/class-tools.php:414
 msgid "Incorrect file type"
 msgstr ""
 
-#: classes/class-tools.php:399
+#: classes/class-tools.php:425
 msgid "Import file empty"
 msgstr ""
 
 #. translators: %s - number of blocks.
-#: classes/class-tools.php:438
+#: classes/class-tools.php:464
 #, php-format
 msgid "Imported %s block"
 msgid_plural "Imported %s blocks"
@@ -300,26 +400,30 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s - number of templates.
-#: classes/class-tools.php:458
+#: classes/class-tools.php:484
 #, php-format
 msgid "Imported %s template"
 msgid_plural "Imported %s templates"
 msgstr[0] ""
 msgstr[1] ""
 
+#: classes/class-tools.php:518
+msgid "Export permission denied."
+msgstr ""
+
 #. translators: %s - post type.
-#: classes/class-tools.php:634
+#: classes/class-tools.php:711
 #, php-format
 msgid "Template for these post types '%s' already exists."
 msgstr ""
 
 #. translators: %s - post title.
-#: classes/class-tools.php:680
+#: classes/class-tools.php:757
 #, php-format
 msgid "Added new block '%s'."
 msgstr ""
 
-#: classes/class-tools.php:711
+#: classes/class-tools.php:792
 msgid "(Copy)"
 msgstr ""
 
@@ -438,66 +542,68 @@ msgstr ""
 msgid "Template Settings"
 msgstr ""
 
-#: assets/admin/tools/tools.js:117
+#: assets/admin/tools/tools.js:123
 msgid "Select all"
 msgstr ""
 
-#: assets/admin/tools/tools.js:245
+#: assets/admin/tools/tools.js:248
 msgid "Copy to Clipboard"
 msgstr ""
 
-#: assets/admin/tools/tools.js:261
+#: assets/admin/tools/tools.js:264
 msgid "Export JSON"
 msgstr ""
 
-#: assets/admin/tools/tools.js:275
+#: assets/admin/tools/tools.js:278
 msgid "Generate PHP"
 msgstr ""
 
-#: assets/admin/tools/tools.js:291
+#: assets/admin/tools/tools.js:294
 msgid "Export Blocks"
 msgstr ""
 
-#: assets/admin/tools/tools.js:316
+#: assets/admin/tools/tools.js:319
 msgid "Export Templates"
 msgstr ""
 
-#: assets/admin/tools/tools.js:334
-#: assets/admin/tools/tools.js:363
+#: assets/admin/tools/tools.js:337
+#: assets/admin/tools/tools.js:366
 msgid "Import"
 msgstr ""
 
-#: assets/block-builder/block/edit.js:94
+#: assets/block-builder/block/edit.js:78
 msgid "Style Variations"
 msgstr ""
 
-#: assets/block-builder/block/edit.js:106
+#: assets/block-builder/block/edit.js:84
+#: assets/block-builder/boxes/supports/index.js:240
 msgid "Supports"
 msgstr ""
 
-#: assets/block-builder/block/edit.js:115
+#: assets/block-builder/block/edit.js:92
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:126
 msgid "Supports Ghost Kit"
 msgstr ""
 
-#: assets/block-builder/block/edit.js:127
+#: assets/block-builder/block/edit.js:100
 msgid "Condition"
 msgstr ""
 
-#: assets/block-builder/block/index.js:18
+#: assets/block-builder/block/index.js:19
 msgid "Block Builder"
 msgstr ""
 
-#: assets/block-builder/boxes/code-preview/index.js:128
-#: assets/components/preview-error-boundary/index.js:23
+#: assets/block-builder/boxes/code-preview/index.js:133
+#: assets/components/preview-error-boundary/index.js:24
 msgid "Error: Could not generate the preview."
 msgstr ""
 
-#: assets/block-builder/boxes/code-preview/index.js:192
+#: assets/block-builder/boxes/code-preview/index.js:197
 msgid "Preview"
 msgstr ""
 
 #. translators: %1$s - control name.
-#: assets/block-builder/boxes/code/component-react-ace/index.js:62
+#: assets/block-builder/boxes/code/component-react-ace/index.js:67
 #, js-format
 msgid "Control \"%1$s\""
 msgstr ""
@@ -506,98 +612,99 @@ msgstr ""
 msgid "Block Class"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:298
+#: assets/block-builder/boxes/code/index.js:305
 msgid "HTML + Handlebars"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:302
+#: assets/block-builder/boxes/code/index.js:309
 msgid "PHP"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:306
+#: assets/block-builder/boxes/code/index.js:313
 msgid "Theme Template"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:317
+#: assets/block-builder/boxes/code/index.js:324
 msgid "CSS"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:318
+#: assets/block-builder/boxes/code/index.js:325
 msgid "JS"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:323
+#: assets/block-builder/boxes/code/index.js:330
 msgid "Select output method"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:415
+#: assets/block-builder/boxes/code/index.js:422
 msgid "Unified Block Code"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:423
-#: assets/block-builder/boxes/code/index.js:444
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/hide-if-not-selected.js:19
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/required.js:19
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:39
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/translate.js:19
-#: controls/checkbox/script.js:182
-#: controls/color/script.js:93
-#: controls/color/script.js:111
-#: controls/image/script.js:125
-#: controls/radio/script.js:84
-#: controls/repeater/script.js:331
-#: controls/select/script.js:110
-#: controls/select/script.js:132
-#: controls/toggle/script.js:60
+#: assets/block-builder/boxes/code/index.js:429
+#: assets/block-builder/boxes/code/index.js:448
+#: controls/checkbox/script.js:177
+#: controls/color/script.js:92
+#: controls/color/script.js:109
+#: controls/image/script.js:126
+#: controls/radio/script.js:85
+#: controls/repeater/script.js:332
+#: controls/select/script.js:108
+#: controls/select/script.js:129
+#: controls/toggle/script.js:58
 msgid "Yes"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:436
+#: assets/block-builder/boxes/code/index.js:441
 msgid "With Editor Style"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:460
+#: assets/block-builder/boxes/code/index.js:463
 msgid "Code Output in Editor"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:467
+#: assets/block-builder/boxes/code/index.js:469
 msgid "Always Visible"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:474
+#: assets/block-builder/boxes/code/index.js:476
 msgid "Visible only when Selected"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:481
+#: assets/block-builder/boxes/code/index.js:483
 msgid "Visible only when Not Selected"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:488
-#: assets/block-builder/boxes/controls/index.js:251
+#: assets/block-builder/boxes/code/index.js:490
+#: assets/block-builder/boxes/controls/index.js:261
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:68
 msgid "Hidden"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:546
+#: assets/block-builder/boxes/code/index.js:545
 msgid "Lazy Blocks will search for a template file in your theme directory. Read more:"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:555
+#: assets/block-builder/boxes/code/index.js:554
 msgid "How to use theme template"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:566
+#: assets/block-builder/boxes/code/index.js:565
 msgid "Simple text field example see here:"
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:580
+#: assets/block-builder/boxes/code/index.js:579
 msgid "Note 1: if you use blocks as Metaboxes, you may leave this code editor blank."
 msgstr ""
 
-#: assets/block-builder/boxes/code/index.js:586
+#: assets/block-builder/boxes/code/index.js:585
 msgid "Note 2: supported custom PHP callback to output block"
 msgstr ""
 
-#: assets/block-builder/boxes/condition/index.js:67
+#: assets/block-builder/boxes/code/index.js:765
+msgid "Code"
+msgstr ""
+
+#: assets/block-builder/boxes/condition/index.js:68
 msgid "Show in posts"
 msgstr ""
 
@@ -609,176 +716,255 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:195
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:52
+#: assets/block-builder/boxes/controls/add-control.js:69
+#: assets/block-builder/boxes/controls/index.js:180
+msgid "Add control"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/control.js:86
+msgid "Copied"
+msgstr ""
+
+#. translators: %s: control name.
+#: assets/block-builder/boxes/controls/control.js:88
+#, js-format
+msgid "Copy name %s"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/control.js:281
+msgid "Control label"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/control.js:337
+#: assets/block-builder/boxes/selected-control-settings/index.js:59
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:55
 msgid "(no label)"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:216
+#: assets/block-builder/boxes/controls/control.js:357
+msgid "Control actions"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/control.js:369
 msgid "(copy)"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:250
-msgid "Remove"
+#: assets/block-builder/boxes/controls/control.js:388
+msgid "Copy name"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:256
+#: assets/block-builder/boxes/controls/control.js:401
 msgid "Do you really want to remove control?"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:292
-#: assets/components/copied/index.js:14
-msgid "Copied!"
+#: assets/block-builder/boxes/controls/control.js:411
+msgid "Remove"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/control.js:293
-msgid "Copy Name"
+#: assets/block-builder/boxes/controls/index.js:179
+msgid "Add child control"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/index.js:143
-msgid "Add Child Control"
-msgstr ""
-
-#: assets/block-builder/boxes/controls/index.js:144
-msgid "Add Control"
-msgstr ""
-
-#: assets/block-builder/boxes/controls/index.js:200
+#: assets/block-builder/boxes/controls/index.js:192
 msgid "Content Controls"
 msgstr ""
 
-#: assets/block-builder/boxes/controls/index.js:231
+#: assets/block-builder/boxes/controls/index.js:220
 msgid "Inspector Controls"
 msgstr ""
 
-#: assets/block-builder/boxes/general/index.js:56
+#: assets/block-builder/boxes/controls/index.js:305
+msgid "Controls placement"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/type-picker.js:108
+msgid "Most used"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/type-picker.js:191
+msgid "Search control types"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/type-picker.js:192
+msgid "Search"
+msgstr ""
+
+#: assets/block-builder/boxes/controls/type-picker.js:254
+msgid "No control types found."
+msgstr ""
+
+#: assets/block-builder/boxes/general/index.js:60
+#: assets/block-builder/boxes/general/index.js:283
 msgid "Block slug must include only lowercase alphanumeric characters or dashes, and start with a letter. Example: lazyblock/my-custom-block"
 msgstr ""
 
-#: assets/block-builder/boxes/general/index.js:100
+#: assets/block-builder/boxes/general/index.js:103
 msgid "Select category"
 msgstr ""
 
-#: assets/block-builder/boxes/general/index.js:115
+#: assets/block-builder/boxes/general/index.js:118
 msgid "Keywords"
 msgstr ""
 
-#: assets/block-builder/boxes/general/index.js:116
+#: assets/block-builder/boxes/general/index.js:119
 msgid "Make it easier to discover a block with keyword aliases"
 msgstr ""
 
-#: assets/block-builder/boxes/general/index.js:126
+#: assets/block-builder/boxes/general/index.js:128
 msgid "Type keyword and push Enter"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/index.js:44
-msgid "Select control to see settings."
+#: assets/block-builder/boxes/general/index.js:204
+msgid "Change icon"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/default.js:25
-msgid "Default value"
+#: assets/block-builder/boxes/general/index.js:252
+msgid "(no title)"
+msgstr ""
+
+#: assets/block-builder/boxes/general/index.js:294
+msgid "Done"
+msgstr ""
+
+#: assets/block-builder/boxes/general/index.js:306
+msgid "Edit slug"
+msgstr ""
+
+#: assets/block-builder/boxes/general/index.js:381
+msgid "General"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:31
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/required.js:13
+msgid "Required"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:32
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/hide-if-not-selected.js:13
+msgid "Hide until the block is selected"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:33
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/translate.js:13
+msgid "Translate with WPML"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:34
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:20
+msgid "Save in post meta"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:100
+msgid "Select a control in the list to edit its settings."
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:123
+msgid "Settings"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/index.js:138
+msgid "Behavior"
 msgstr ""
 
 #: assets/block-builder/boxes/selected-control-settings/settings-rows/default.js:26
+msgid "Default value"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/default.js:27
 msgid "Appears when inserting a new block"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/group.js:14
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/group.js:16
 msgid "Group"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/help.js:13
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/help.js:14
 msgid "Help text"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/help.js:14
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/help.js:15
 msgid "Instructions under control"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/hide-if-not-selected.js:14
-msgid "Hide if block is not selected"
-msgstr ""
-
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:44
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:47
 #: assets/block-builder/boxes/style-variations/index.js:35
-#: controls/checkbox/script.js:217
+#: assets/components/choices/index.js:156
+#: controls/checkbox/script.js:211
 #: controls/radio/script.js:111
-#: controls/select/component-choices.js:157
-#: controls/select/script.js:159
+#: controls/select/script.js:155
 msgid "Label"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:45
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/label.js:48
 msgid "This is the name which will appear on the block edit control"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/name.js:30
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/name.js:31
 #: assets/block-builder/boxes/style-variations/index.js:31
 msgid "Name"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/name.js:42
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/name.js:41
 msgid "Control name must include only alphanumeric characters, dashes or underscores. Example: my-control-name"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:45
-msgid "Placement"
-msgstr ""
-
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:98
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:58
 msgid "Inspector"
 msgstr ""
 
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:63
+msgid "Both"
+msgstr ""
+
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/placement.js:75
+msgid "Placement"
+msgstr ""
+
 #: assets/block-builder/boxes/selected-control-settings/settings-rows/required.js:14
-msgid "Required"
+msgid "The post cannot be saved while this field is empty."
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:22
-msgid "Save in Meta"
-msgstr ""
-
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:33
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:25
 msgid "How to use?"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:49
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:36
 msgid "Meta custom name (optional)"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:55
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/save-in-meta.js:42
 msgid "Unique metabox name"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/translate.js:14
-msgid "WPML Translation"
+#. translators: 1: control type, 2: parent repeater label.
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/type.js:49
+#, js-format
+msgid "%1$s in %2$s"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/type.js:119
-msgid "Type"
+#. translators: %s: control type.
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/type.js:70
+#, js-format
+msgid "Change type: %s"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/type.js:168
-#: assets/components/icon-picker/index.js:89
-msgid "Type to Search…"
-msgstr ""
-
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:16
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:24
 msgid "25%"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:17
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:25
 msgid "50%"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:18
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:26
 msgid "75%"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:19
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:27
 msgid "100%"
 msgstr ""
 
-#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:27
+#: assets/block-builder/boxes/selected-control-settings/settings-rows/width.js:32
 msgid "Width"
 msgstr ""
 
@@ -790,239 +976,309 @@ msgstr ""
 msgid "Add the style variation name, which will be used as a class name on your block. For example, if you add a style variation with the name `outline`, when a user selects this style, the class name `is-style-outline` will be added to the block."
 msgstr ""
 
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:52
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:33
+msgid "Effects"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:34
+msgid "Add visual effects, reveal, scroll animations, etc."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:41
+msgid "Position"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:42
+msgid "Change block position to either absolute or fixed."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:50
+msgid "Spacings"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:51
+msgid "Change block margins and paddings."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:56
+msgid "Frame"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:57
+msgid "Add border and box shadow to block."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:62
+msgid "Transform"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:63
+msgid "Add CSS transformations to block."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:68
+msgid "Custom CSS"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:69
+msgid "Write custom CSS on each inserted blocks."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:74
+msgid "Display"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:75
+msgid "Display / Hide blocks on different screen sizes."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:83
+msgid "Attributes"
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:84
+msgid "Insert custom HTML attributes with custom content."
+msgstr ""
+
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:142
 msgid "To see these settings in your block, you have to install Ghost Kit plugin."
 msgstr ""
 
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:64
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:154
+#: assets/block-builder/boxes/supports/index.js:260
 #: controls/inner_blocks/script.js:75
 msgid "Read More"
 msgstr ""
 
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:85
+#: assets/block-builder/boxes/supports-ghost-kit/index.js:175
 msgid "\"Class Name\" support is required to use the following settings."
 msgstr ""
 
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:95
-msgid "Effects"
+#: assets/block-builder/boxes/supports/index.js:251
+msgid "Style supports are applied to the block wrapper. Your frontend code has no element with the useBlockProps attribute, so the styles go to an extra <div> wrapper. Add useBlockProps to your root element to style it directly."
 msgstr ""
 
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:96
-msgid "Add visual effects, reveal, scroll animations, etc."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:109
-msgid "Position"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:110
-msgid "Change block position to either absolute or fixed."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:124
-msgid "Spacings"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:125
-msgid "Change block margins and paddings."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:136
-msgid "Frame"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:137
-msgid "Add border and box shadow to block."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:148
-msgid "Transform"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:149
-msgid "Add CSS transformations to block."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:160
-msgid "Custom CSS"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:161
-msgid "Write custom CSS on each inserted blocks."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:175
-msgid "Display"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:176
-msgid "Display / Hide blocks on different screen sizes."
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:190
-msgid "Attributes"
-msgstr ""
-
-#: assets/block-builder/boxes/supports-ghost-kit/index.js:191
-msgid "Insert custom HTML attributes with custom content."
-msgstr ""
-
-#: assets/block-builder/boxes/supports/index.js:130
-#: controls/color/script.js:134
+#: assets/block-builder/boxes/supports/index.js:268
+#: assets/block-builder/boxes/supports/index.js:273
+#: controls/color/script.js:131
 msgid "Color"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:131
+#: assets/block-builder/boxes/supports/index.js:274
 msgid "Additional fields to manage colors in the block."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:159
+#: assets/block-builder/boxes/supports/index.js:301
 msgid "Select color options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:177
+#: assets/block-builder/boxes/supports/index.js:320
+#: assets/block-builder/boxes/supports/index.js:325
 msgid "Typography"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:178
+#: assets/block-builder/boxes/supports/index.js:326
 msgid "Additional fields to manage block typography."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:206
+#: assets/block-builder/boxes/supports/index.js:358
 msgid "Select typography options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:224
+#: assets/block-builder/boxes/supports/index.js:381
+#: assets/block-builder/boxes/supports/index.js:386
 msgid "Spacing"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:225
+#: assets/block-builder/boxes/supports/index.js:387
 msgid "Additional fields to manage block spacings."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:252
+#: assets/block-builder/boxes/supports/index.js:417
 msgid "Select spacing options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:270
+#: assets/block-builder/boxes/supports/index.js:440
+#: assets/block-builder/boxes/supports/index.js:445
 msgid "Dimensions"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:271
+#: assets/block-builder/boxes/supports/index.js:446
 msgid "Additional fields to manage block dimensions."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:298
+#: assets/block-builder/boxes/supports/index.js:477
 msgid "Select dimensions options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:316
+#: assets/block-builder/boxes/supports/index.js:500
+#: assets/block-builder/boxes/supports/index.js:505
+msgid "Border"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:506
+msgid "Additional fields to manage block border."
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:528
+msgid "Select border options"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:547
+#: assets/block-builder/boxes/supports/index.js:552
+msgid "Background"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:553
+msgid "Additional fields to manage block background image."
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:577
+msgid "Select background options"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:600
+#: assets/block-builder/boxes/supports/index.js:605
 msgid "Shadow"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:317
+#: assets/block-builder/boxes/supports/index.js:606
 msgid "Additional fields to manage block shadow."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:326
+#: assets/block-builder/boxes/supports/index.js:617
+#: assets/block-builder/boxes/supports/index.js:622
+msgid "Duotone"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:623
+msgid "Additional field to apply a duotone filter to the block."
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:638
+#: assets/block-builder/boxes/supports/index.js:643
+msgid "Sticky Position"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:644
+msgid "Additional field to make the block sticky."
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:665
 msgid "Additional fields to manage block layout."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:357
+#: assets/block-builder/boxes/supports/index.js:695
 msgid "Select layout options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:376
+#: assets/block-builder/boxes/supports/index.js:714
+#: assets/block-builder/boxes/supports/index.js:720
 msgid "Align"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:381
+#: assets/block-builder/boxes/supports/index.js:725
 msgid "Select align options"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:408
+#: assets/block-builder/boxes/supports/index.js:758
+#: assets/block-builder/boxes/supports/index.js:763
 msgid "Anchor"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:409
+#: assets/block-builder/boxes/supports/index.js:764
 msgid "Additional field to add block ID attribute."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:418
+#: assets/block-builder/boxes/supports/index.js:775
+#: assets/block-builder/boxes/supports/index.js:780
 msgid "Class Name"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:419
+#: assets/block-builder/boxes/supports/index.js:781
 msgid "Additional field to add custom class name."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:428
-#: controls/checkbox/script.js:174
-#: controls/select/script.js:124
+#: assets/block-builder/boxes/supports/index.js:792
+#: assets/block-builder/boxes/supports/index.js:797
+#: controls/checkbox/script.js:169
+#: controls/select/script.js:121
 msgid "Multiple"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:429
+#: assets/block-builder/boxes/supports/index.js:798
 msgid "Allow use block multiple times on the page."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:438
+#: assets/block-builder/boxes/supports/index.js:809
+#: assets/block-builder/boxes/supports/index.js:814
 msgid "Inserter"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:439
+#: assets/block-builder/boxes/supports/index.js:815
 msgid "Show block in blocks inserter."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:445
+#: assets/block-builder/boxes/supports/index.js:826
+#: assets/block-builder/boxes/supports/index.js:831
 msgid "Reusable"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:446
+#: assets/block-builder/boxes/supports/index.js:832
 msgid "Allow converting block into reusable block."
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:455
+#: assets/block-builder/boxes/supports/index.js:843
+#: assets/block-builder/boxes/supports/index.js:848
 msgid "Lock"
 msgstr ""
 
-#: assets/block-builder/boxes/supports/index.js:456
+#: assets/block-builder/boxes/supports/index.js:849
 msgid "Allow block locking/unlocking by a user."
 msgstr ""
 
-#: assets/block-builder/boxes/title/index.js:74
+#: assets/block-builder/boxes/supports/index.js:860
+#: assets/block-builder/boxes/supports/index.js:865
+msgid "Interactivity"
+msgstr ""
+
+#: assets/block-builder/boxes/supports/index.js:866
+msgid "Process Interactivity API directives in the block output."
+msgstr ""
+
+#: assets/block-builder/boxes/title/index.js:73
 msgid "Block Name"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:190
+#: assets/block-builder/boxes/wizard/index.js:216
 msgid "Choose Template"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:198
+#: assets/block-builder/boxes/wizard/index.js:224
 msgid "Set Block Title"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:206
+#: assets/block-builder/boxes/wizard/index.js:232
 msgid "Set Additional Options"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:250
+#: assets/block-builder/boxes/wizard/index.js:277
 msgid "Title"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:287
+#: assets/block-builder/boxes/wizard/index.js:310
 msgid "Previous Step"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:292
+#: assets/block-builder/boxes/wizard/index.js:315
 msgid "Skip Setup Wizard"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:306
+#: assets/block-builder/boxes/wizard/index.js:329
 msgid "Finish"
 msgstr ""
 
-#: assets/block-builder/boxes/wizard/index.js:307
+#: assets/block-builder/boxes/wizard/index.js:330
 msgid "Continue"
 msgstr ""
 
@@ -1038,9 +1294,31 @@ msgstr ""
 msgid "Alert"
 msgstr ""
 
+#: assets/block-builder/plugin/index.js:191
+msgid "Block settings could not be saved."
+msgstr ""
+
 #: assets/components/block-slug/index.js:58
-#: assets/components/pro-notice/index.js:34
 msgid "Upgrade Now"
+msgstr ""
+
+#: assets/components/choices/index.js:160
+#: controls/checkbox/script.js:207
+#: controls/radio/script.js:107
+#: controls/select/script.js:151
+msgid "Value"
+msgstr ""
+
+#: assets/components/choices/index.js:163
+msgid "Choices"
+msgstr ""
+
+#: assets/components/choices/index.js:164
+msgid "+ Add Choice"
+msgstr ""
+
+#: assets/components/copied/index.js:14
+msgid "Copied!"
 msgstr ""
 
 #: assets/components/document-tabs/index.js:76
@@ -1048,88 +1326,76 @@ msgstr ""
 msgid "Control"
 msgstr ""
 
-#: assets/components/icon-picker/index.js:86
+#: assets/components/icon-picker/index.js:232
 msgid "Search Icon"
 msgstr ""
 
-#: assets/components/icon-picker/index.js:244
+#: assets/components/icon-picker/index.js:238
+msgid "Type to Search…"
+msgstr ""
+
+#: assets/components/icon-picker/index.js:287
+msgid "Could not load icons."
+msgstr ""
+
+#: assets/components/icon-picker/index.js:290
 msgid "No icons found."
 msgstr ""
 
-#: assets/components/icon-picker/index.js:323
+#: assets/components/icon-picker/index.js:350
 msgid "Icon Picker"
 msgstr ""
 
 #. Translators: %s - error text.
-#: assets/components/preview-server-callback/index.js:225
+#: assets/components/preview-server-callback/index.js:236
 #, js-format
 msgid "Error loading block preview: %s"
 msgstr ""
 
 #. Translators: %s - block slug.
-#: assets/components/preview-server-callback/render-block-content.js:186
+#: assets/components/preview-server-callback/render-block-content.js:191
 #, js-format
 msgid "Only a single <InnerBlocks /> component can be used per block. Multiple <InnerBlocks /> found inside block \"%s\"."
 msgstr ""
 
-#: assets/components/pro-notice/index.js:23
-msgid "Lazy Blocks Pro"
-msgstr ""
-
-#: assets/components/pro-notice/index.js:38
-msgid "Custom block collections and slug namespaces"
-msgstr ""
-
-#: assets/components/pro-notice/index.js:44
-msgid "Controls Conditional Logic"
-msgstr ""
-
-#: assets/components/pro-notice/index.js:46
-msgid "Panels and Dividers"
+#: assets/components/pro-notice/index.js:43
+msgid "Lazy Blocks Pro adds conditional logic, panels, and post, taxonomy and user controls."
 msgstr ""
 
 #: assets/components/pro-notice/index.js:48
-msgid "Posts, Taxonomy, User Controls"
-msgstr ""
-
-#: assets/components/pro-notice/index.js:53
-msgid "Blocks Preloading"
+msgid "Learn more"
 msgstr ""
 
 #: assets/components/pro-notice/index.js:54
-msgid "SEO Enhancements"
+msgid "Dismiss"
 msgstr ""
 
-#: assets/components/pro-notice/index.js:61
-msgid "And much more…"
-msgstr ""
-
-#: assets/components/render-controls/index.js:338
+#: assets/components/render-controls/index.js:349
 msgid "Custom fields are not enabled for this post type. Enable \"custom-fields\" support to use this control."
 msgstr ""
 
-#: assets/components/render-controls/index.js:343
+#: assets/components/render-controls/index.js:354
 msgid "Learn how"
 msgstr ""
 
-#: assets/editor/blocks/free/index.js:16
+#: assets/editor/blocks/free/index.js:17
 msgid "Free Content"
 msgstr ""
 
-#: assets/editor/blocks/free/index.js:17
+#: assets/editor/blocks/free/index.js:18
 msgid "Block used for adding blocks inside it in cases when template locked from adding blocks."
 msgstr ""
 
-#: assets/editor/blocks/main/edit.js:102
+#: assets/editor/blocks/main/edit.js:123
 msgid "Some blocks on this page require attention before you can save."
 msgstr ""
 
-#: assets/editor/blocks/main/edit.js:330
+#: assets/editor/blocks/main/edit.js:360
 msgid "Edit Block"
 msgstr ""
 
 #. translators: %d: number of child controls.
-#: assets/editor/blocks/main/edit.js:355
+#: assets/editor/blocks/main/edit.js:387
 #, js-format
 msgid "Validation failed. %d control require attention."
 msgid_plural "Validation failed. %d controls require attention."
@@ -1152,11 +1418,11 @@ msgstr ""
 msgid "Select post meta to remove:"
 msgstr ""
 
-#: assets/editor/plugins/remove-block-with-saved-post-meta/index.js:176
+#: assets/editor/plugins/remove-block-with-saved-post-meta/index.js:175
 msgid "Remove selected Meta"
 msgstr ""
 
-#: assets/editor/plugins/remove-block-with-saved-post-meta/index.js:179
+#: assets/editor/plugins/remove-block-with-saved-post-meta/index.js:178
 #: controls/classic_editor/tmce.js:84
 msgid "Cancel"
 msgstr ""
@@ -1165,49 +1431,42 @@ msgstr ""
 msgid "This control is required."
 msgstr ""
 
-#: controls/checkbox/script.js:131
-#: controls/color/script.js:69
+#: controls/checkbox/script.js:129
+#: controls/color/script.js:70
 #: controls/toggle/script.js:41
 msgid "Alongside Text"
 msgstr ""
 
-#: controls/checkbox/script.js:150
+#: controls/checkbox/script.js:146
 msgid "Checked by default"
 msgstr ""
 
-#: controls/checkbox/script.js:154
+#: controls/checkbox/script.js:150
 msgid "Unchecked by default"
 msgstr ""
 
-#: controls/checkbox/script.js:175
-#: controls/select/script.js:125
+#: controls/checkbox/script.js:170
+#: controls/select/script.js:122
 msgid "Allows you to select multiple values"
 msgstr ""
 
-#: controls/checkbox/script.js:204
-#: controls/color/script.js:125
+#: controls/checkbox/script.js:198
+#: controls/color/script.js:122
 #: controls/radio/script.js:98
-#: controls/select/script.js:146
+#: controls/select/script.js:142
 msgid "Output Format"
 msgstr ""
 
-#: controls/checkbox/script.js:205
-#: controls/color/script.js:126
+#: controls/checkbox/script.js:199
+#: controls/color/script.js:123
 #: controls/radio/script.js:99
-#: controls/select/script.js:147
+#: controls/select/script.js:143
 msgid "Allows you to change attribute output format"
 msgstr ""
 
-#: controls/checkbox/script.js:213
-#: controls/radio/script.js:107
-#: controls/select/component-choices.js:161
-#: controls/select/script.js:155
-msgid "Value"
-msgstr ""
-
-#: controls/checkbox/script.js:221
+#: controls/checkbox/script.js:215
 #: controls/radio/script.js:115
-#: controls/select/script.js:163
+#: controls/select/script.js:159
 msgid "Both (Array)"
 msgstr ""
 
@@ -1223,81 +1482,85 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: controls/color/script.js:70
+#: controls/color/script.js:71
 msgid "Displays text alongside the color indicator"
 msgstr ""
 
-#: controls/color/script.js:85
+#: controls/color/script.js:84
 msgid "Alpha Channel"
 msgstr ""
 
-#: controls/color/script.js:86
+#: controls/color/script.js:85
 msgid "Allow set semi-transparent colors"
 msgstr ""
 
-#: controls/color/script.js:103
+#: controls/color/script.js:101
 msgid "Color Palette"
 msgstr ""
 
-#: controls/color/script.js:104
+#: controls/color/script.js:102
 msgid "Display color palette with predefined colors"
 msgstr ""
 
-#: controls/color/script.js:138
+#: controls/color/script.js:135
 msgid "Array (Color + Slug)"
 msgstr ""
 
-#: controls/date_time/script.js:64
+#: controls/date_time/script.js:74
 msgid "Select Date"
 msgstr ""
 
-#: controls/date_time/script.js:69
+#: controls/date_time/script.js:79
 msgid "Select Date and Time"
 msgstr ""
 
-#: controls/date_time/script.js:74
+#: controls/date_time/script.js:84
 msgid "Select Time"
 msgstr ""
 
-#: controls/date_time/script.js:170
+#: controls/date_time/script.js:180
 msgid "Reset"
 msgstr ""
 
-#: controls/date_time/script.js:274
+#: controls/date_time/script.js:275
 msgid "Date"
 msgstr ""
 
-#: controls/date_time/script.js:296
+#: controls/date_time/script.js:279
+msgid "Date & Time"
+msgstr ""
+
+#: controls/date_time/script.js:283
 msgid "Time"
 msgstr ""
 
-#: controls/email/script.js:75
-#: controls/number/script.js:127
-#: controls/password/script.js:55
-#: controls/text/script.js:80
+#: controls/email/script.js:74
+#: controls/number/script.js:121
+#: controls/password/script.js:54
+#: controls/text/script.js:79
 #: controls/textarea/script.js:53
 msgid "Placeholder"
 msgstr ""
 
-#: controls/email/script.js:84
-#: controls/password/script.js:64
-#: controls/text/script.js:89
-#: controls/textarea/script.js:62
+#: controls/email/script.js:81
+#: controls/password/script.js:61
+#: controls/text/script.js:86
+#: controls/textarea/script.js:60
 msgid "Characters Limit"
 msgstr ""
 
-#: controls/email/script.js:85
-#: controls/password/script.js:65
-#: controls/text/script.js:90
-#: controls/textarea/script.js:63
+#: controls/email/script.js:82
+#: controls/password/script.js:62
+#: controls/text/script.js:87
+#: controls/textarea/script.js:61
 msgid "Maximum number of characters allowed. Leave blank to no limit."
 msgstr ""
 
-#: controls/file/file-control.js:55
+#: controls/file/file-control.js:57
 msgid "file"
 msgstr ""
 
-#: controls/file/file-control.js:111
+#: controls/file/file-control.js:122
 msgid "Remove File"
 msgstr ""
 
@@ -1309,42 +1572,72 @@ msgstr ""
 msgid "If nothing selected, all file types will be allowed to use."
 msgstr ""
 
-#: controls/gallery/gallery-control.js:83
+#: controls/gallery/gallery-control.js:214
 msgid "images"
 msgstr ""
 
-#: controls/gallery/gallery-control.js:136
+#: controls/gallery/gallery-control.js:278
+msgid "Gallery actions"
+msgstr ""
+
+#: controls/gallery/gallery-control.js:289
 msgid "Edit Gallery"
 msgstr ""
 
-#: controls/gallery/gallery-control.js:139
+#: controls/gallery/gallery-control.js:292
 msgid "Clear the gallery"
 msgstr ""
 
-#: controls/gallery/script.js:97
-#: controls/image/script.js:99
-msgid "Medium"
+#. translators: %d: number of images which are not displayed in the preview.
+#: controls/gallery/gallery-control.js:359
+#, js-format
+msgid "%d more image"
+msgid_plural "%d more images"
+msgstr[0] ""
+msgstr[1] ""
+
+#: controls/gallery/script.js:99
+msgid "Preview Grid"
 msgstr ""
 
-#: controls/gallery/script.js:113
-#: controls/image/script.js:138
-msgid "Preview Size"
+#: controls/gallery/script.js:100
+msgid "Images which do not fit the grid are replaced with a counter. Leave the columns empty to fit the control width."
 msgstr ""
 
-#: controls/image/image-control.js:97
+#: controls/gallery/script.js:108
+msgid "Columns"
+msgstr ""
+
+#: controls/gallery/script.js:109
+msgid "Auto"
+msgstr ""
+
+#: controls/gallery/script.js:120
+msgid "Rows"
+msgstr ""
+
+#: controls/image/image-control.js:96
 msgid "image"
 msgstr ""
 
-#: controls/image/image-control.js:144
+#: controls/image/image-control.js:152
 msgid "Remove Image"
 msgstr ""
 
-#: controls/image/script.js:117
-msgid "Allow insert from URL"
+#: controls/image/script.js:100
+msgid "Medium"
 msgstr ""
 
 #: controls/image/script.js:118
+msgid "Allow insert from URL"
+msgstr ""
+
+#: controls/image/script.js:119
 msgid "Will be added option that allow you to use custom URL to insert image"
+msgstr ""
+
+#: controls/image/script.js:138
+msgid "Preview Size"
 msgstr ""
 
 #: controls/inner_blocks/script.js:65
@@ -1352,94 +1645,90 @@ msgid "The Inner Blocks control deprecated since v3.4.0, you should migrate to t
 msgstr ""
 
 #: controls/number/script.js:95
-#: controls/range/script.js:47
+#: controls/range/script.js:46
 msgid "Minimum Value"
 msgstr ""
 
-#: controls/number/script.js:106
-#: controls/range/script.js:58
+#: controls/number/script.js:104
+#: controls/range/script.js:55
 msgid "Maximum Value"
 msgstr ""
 
-#: controls/number/script.js:117
-#: controls/range/script.js:69
+#: controls/number/script.js:113
+#: controls/range/script.js:64
 msgid "Step Size"
 msgstr ""
 
-#: controls/radio/script.js:76
-#: controls/select/script.js:102
+#: controls/radio/script.js:77
+#: controls/select/script.js:100
 msgid "Allow Null"
 msgstr ""
 
-#: controls/radio/script.js:77
-#: controls/select/script.js:103
+#: controls/radio/script.js:78
+#: controls/select/script.js:101
 msgid "Allows you to reset selected option value to null"
 msgstr ""
 
-#: controls/repeater/repeater-control.js:199
-#: controls/repeater/script.js:277
+#: controls/repeater/repeater-control.js:207
+#: controls/repeater/script.js:286
 msgid "Row {{#}}"
 msgstr ""
 
-#: controls/repeater/repeater-control.js:350
-#: controls/repeater/script.js:291
+#: controls/repeater/repeater-control.js:342
+msgid "Repeater actions"
+msgstr ""
+
+#: controls/repeater/repeater-control.js:362
+#: controls/repeater/script.js:298
 msgid "+ Add Row"
 msgstr ""
 
-#: controls/repeater/repeater-control.js:355
+#: controls/repeater/repeater-control.js:367
 msgid "Toggle all rows"
 msgstr ""
 
-#: controls/repeater/script.js:192
+#: controls/repeater/script.js:201
 msgid "Show Child Controls"
 msgstr ""
 
-#: controls/repeater/script.js:194
+#: controls/repeater/script.js:203
 msgid "Hide Child Controls"
 msgstr ""
 
 #. translators: %d: number of child controls.
-#: controls/repeater/script.js:198
+#: controls/repeater/script.js:207
 #, js-format
 msgid "Show %d Child Control"
 msgid_plural "Show %d Child Controls"
 msgstr[0] ""
 msgstr[1] ""
 
-#: controls/repeater/script.js:276
+#: controls/repeater/script.js:285
 msgid "Row Label"
 msgstr ""
 
-#: controls/repeater/script.js:278
+#: controls/repeater/script.js:287
 msgid "Example: \"My row number {{#}} with inner control {{control_name}}\""
 msgstr ""
 
-#: controls/repeater/script.js:290
+#: controls/repeater/script.js:297
 msgid "Add Button Label"
 msgstr ""
 
-#: controls/repeater/script.js:303
+#: controls/repeater/script.js:308
 msgid "Minimum Rows"
 msgstr ""
 
-#: controls/repeater/script.js:315
+#: controls/repeater/script.js:318
 msgid "Maximum Rows"
 msgstr ""
 
-#: controls/repeater/script.js:327
+#: controls/repeater/script.js:328
 msgid "Collapsible Rows"
 msgstr ""
 
 #: controls/repeater/script.js:342
 msgid "Collapsed by Default"
-msgstr ""
-
-#: controls/select/component-choices.js:164
-msgid "Choices"
-msgstr ""
-
-#: controls/select/component-choices.js:165
-msgid "+ Add Choice"
 msgstr ""
 
 #: controls/select/script.js:33
@@ -1450,11 +1739,23 @@ msgstr ""
 msgid "Displays text alongside the toggle"
 msgstr ""
 
-#: controls/toggle/script.js:56
+#: controls/toggle/script.js:54
 msgid "Checked"
 msgstr ""
 
-#: controls/undefined/script.js:25
-#: controls/undefined/script.js:40
+#: controls/undefined/script.js:26
+#: controls/undefined/script.js:41
 msgid "Looks like this control does not exists."
+msgstr ""
+
+#: controls/url/script.js:70
+msgid "Edit URL"
+msgstr ""
+
+#: controls/url/script.js:84
+msgid "Add URL"
+msgstr ""
+
+#: controls/url/script.js:94
+msgid "URL Editor"
 msgstr ""

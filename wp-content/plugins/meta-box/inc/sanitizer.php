@@ -41,6 +41,7 @@ class RWMB_Sanitizer {
 		$callbacks = [
 			'autocomplete'      => [ $this, 'sanitize_choice' ],
 			'background'        => [ $this, 'sanitize_background' ],
+			'block_editor'      => [ $this, 'sanitize_block_editor' ],
 			'button_group'      => [ $this, 'sanitize_choice' ],
 			'checkbox'          => [ $this, 'sanitize_checkbox' ],
 			'checkbox_list'     => [ $this, 'sanitize_choice' ],
@@ -146,6 +147,7 @@ class RWMB_Sanitizer {
 		$options = RWMB_Choice_Field::transform_options( $field['options'] );
 		$options = wp_list_pluck( $options, 'value' );
 		$value   = wp_unslash( $value );
+		// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
 		return is_array( $value ) ? array_intersect( $value, $options ) : ( in_array( $value, $options ) ? $value : '' );
 	}
 
@@ -162,11 +164,13 @@ class RWMB_Sanitizer {
 	/**
 	 * Sanitize background field.
 	 *
-	 * @param  array $value The submitted value.
+	 * Keep only color, image, repeat, attachment, position, and size. Drop every other key.
+	 *
+	 * @param mixed $value Submitted value.
 	 * @return array
 	 */
-	private function sanitize_background( $value ) {
-		$value          = wp_parse_args( $value, [
+	private function sanitize_background( $value ): array {
+		$value = wp_parse_args( is_array( $value ) ? $value : [], [
 			'color'      => '',
 			'image'      => '',
 			'repeat'     => '',
@@ -174,15 +178,30 @@ class RWMB_Sanitizer {
 			'position'   => '',
 			'size'       => '',
 		] );
-		$value['color'] = $this->sanitize_color( $value['color'] );
-		$value['image'] = esc_url_raw( $value['image'] );
 
-		$value['repeat']     = in_array( $value['repeat'], [ 'no-repeat', 'repeat', 'repeat-x', 'repeat-y', 'inherit' ], true ) ? $value['repeat'] : '';
-		$value['position']   = in_array( $value['position'], [ 'top left', 'top center', 'top right', 'center left', 'center center', 'center right', 'bottom left', 'bottom center', 'bottom right' ], true ) ? $value['position'] : '';
-		$value['attachment'] = in_array( $value['attachment'], [ 'fixed', 'scroll', 'inherit' ], true ) ? $value['attachment'] : '';
-		$value['size']       = in_array( $value['size'], [ 'inherit', 'cover', 'contain' ], true ) ? $value['size'] : '';
+		$color = is_string( $value['color'] ) ? $value['color'] : '';
+		$image = is_string( $value['image'] ) ? $value['image'] : '';
 
-		return $value;
+		return [
+			'color'      => $this->sanitize_color( $color ),
+			'image'      => esc_url_raw( $image ),
+			'repeat'     => is_string( $value['repeat'] ) && in_array( $value['repeat'], [ 'no-repeat', 'repeat', 'repeat-x', 'repeat-y', 'inherit' ], true ) ? $value['repeat'] : '',
+			'position'   => is_string( $value['position'] ) && in_array( $value['position'], [ 'top left', 'top center', 'top right', 'center left', 'center center', 'center right', 'bottom left', 'bottom center', 'bottom right' ], true ) ? $value['position'] : '',
+			'attachment' => is_string( $value['attachment'] ) && in_array( $value['attachment'], [ 'fixed', 'scroll', 'inherit' ], true ) ? $value['attachment'] : '',
+			'size'       => is_string( $value['size'] ) && in_array( $value['size'], [ 'inherit', 'cover', 'contain' ], true ) ? $value['size'] : '',
+		];
+	}
+
+	/**
+	 * Sanitize block editor field content.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string
+	 */
+	private function sanitize_block_editor( $value ): string {
+		$value = (string) $value;
+
+		return current_user_can( 'unfiltered_html' ) ? $value : wp_kses_post( $value );
 	}
 
 	/**
@@ -203,7 +222,14 @@ class RWMB_Sanitizer {
 	 * @return array
 	 */
 	private function sanitize_file( $value, $field ) {
-		return $field['upload_dir'] ? array_map( 'esc_url_raw', $value ) : $this->sanitize_object( $value );
+		if ( ! $field['upload_dir'] ) {
+			return $this->sanitize_object( $value );
+		}
+
+		// Security: sanitize URLs and reject path traversal sequences.
+		return array_filter( array_map( function ( $url ) {
+			return str_contains( $url, '..' ) ? '' : esc_url_raw( $url );
+		}, $value ) );
 	}
 
 	/**

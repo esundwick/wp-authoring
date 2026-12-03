@@ -59,6 +59,8 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 
 			add_action( 'wp_ajax_acf/fields/gallery/get_sort_order', array( $this, 'ajax_get_sort_order' ) );
 			add_action( 'wp_ajax_nopriv_acf/fields/gallery/get_sort_order', array( $this, 'ajax_get_sort_order' ) );
+
+			add_filter( 'acf/validate_attachment/type=gallery', 'acf_validate_is_image_attachment', 10, 5 );
 		}
 
 		/**
@@ -97,7 +99,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 			);
 
 			// Validate request.
-			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'] ) ) {
+			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true, 'gallery' ) ) {
 				die();
 			}
 
@@ -115,9 +117,33 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				die();
 			}
 
+			// Load attachment.
+			$attachment = get_post( $args['id'] );
+			if ( ! $attachment || 'attachment' !== $attachment->post_type ) {
+				wp_die();
+			}
+
+			// Inherited attachments use their parent for visibility when available.
+			$visibility_post = $attachment;
+			if ( 'inherit' === $attachment->post_status && $attachment->post_parent > 0 ) {
+				$parent = get_post( $attachment->post_parent );
+				if ( $parent ) {
+					$visibility_post = $parent;
+				}
+			}
+
+			// Confirm the attachment or its visibility post can be read.
+			if (
+				! is_post_publicly_viewable( $visibility_post ) &&
+				! current_user_can( 'read_post', $attachment->ID ) &&
+				( $attachment->ID === $visibility_post->ID || ! current_user_can( 'read_post', $visibility_post->ID ) )
+			) {
+				wp_die();
+			}
+
 			// Render.
 			$this->render_attachment( $args['id'], $field );
-			die;
+			wp_die();
 		}
 
 		/**
@@ -135,7 +161,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				)
 			);
 
-			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'] ) ) {
+			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true, 'gallery' ) ) {
 				wp_send_json_error();
 			}
 
@@ -144,8 +170,15 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				wp_send_json_error();
 			}
 
+			// The sidebar's ACF values, saved to each attachment by save_sidebar_field_values().
+			$values = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? $_POST['acf'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Sanitized by acf_save_post() and WP core when saved.
+
+			// The sidebar has no file inputs.
+			acf_discard_uploaded_field_values();
+
 			// loop over attachments
 			foreach ( wp_unslash( $_POST['attachments'] ) as $id => $changes ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by WP core when saved.
+				$id = (int) $id;
 
 				if ( ! current_user_can( 'edit_post', $id ) ) {
 					wp_send_json_error();
@@ -157,27 +190,8 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 					wp_send_json_error();
 				}
 
-				if ( isset( $changes['title'] ) ) {
-					$post['post_title'] = $changes['title'];
-				}
-
-				if ( isset( $changes['caption'] ) ) {
-					$post['post_excerpt'] = $changes['caption'];
-				}
-
-				if ( isset( $changes['description'] ) ) {
-					$post['post_content'] = $changes['description'];
-				}
-
-				if ( isset( $changes['alt'] ) ) {
-					$alt = wp_unslash( $changes['alt'] );
-					if ( get_post_meta( $id, '_wp_attachment_image_alt', true ) !== $alt ) {
-						$alt = wp_strip_all_tags( $alt, true );
-						update_post_meta( $id, '_wp_attachment_image_alt', wp_slash( $alt ) );
-					}
-				}
-
 				// save post
+				$post = $this->apply_sidebar_changes( $post, $changes );
 				wp_update_post( $post );
 
 				/** This filter is documented in wp-admin/includes/media.php */
@@ -187,11 +201,65 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				$post = apply_filters( 'attachment_fields_to_save', $post, $changes );
 
 				// save meta
-				acf_save_post( $id );
+				if ( null !== $values ) {
+					$this->save_sidebar_field_values( $id, $values );
+				}
 			}
 
 			// return
 			wp_send_json_success();
+		}
+
+		/**
+		 * Applies the sidebar's title, caption and description changes to an attachment's post data,
+		 * and saves its alt text.
+		 *
+		 * @since ACF 6.8.11
+		 *
+		 * @param array $post    The attachment's post data.
+		 * @param array $changes The changes submitted from the sidebar.
+		 * @return array The post data to save.
+		 */
+		private function apply_sidebar_changes( $post, $changes ) {
+			$properties = array(
+				'title'       => 'post_title',
+				'caption'     => 'post_excerpt',
+				'description' => 'post_content',
+			);
+
+			foreach ( $properties as $change => $property ) {
+				if ( isset( $changes[ $change ] ) ) {
+					$post[ $property ] = $changes[ $change ];
+				}
+			}
+
+			if ( isset( $changes['alt'] ) ) {
+				$alt = wp_unslash( $changes['alt'] );
+				if ( get_post_meta( $post['ID'], '_wp_attachment_image_alt', true ) !== $alt ) {
+					$alt = wp_strip_all_tags( $alt, true );
+					update_post_meta( $post['ID'], '_wp_attachment_image_alt', wp_slash( $alt ) );
+				}
+			}
+
+			return $post;
+		}
+
+		/**
+		 * Saves the sidebar's ACF values to an attachment, restricted to the fields rendered for it
+		 * or belonging to its own field groups.
+		 *
+		 * The sidebar renders each attachment's fields for the attachment, so its field list is bound to
+		 * the attachment ID. Each attachment saves a copy, as acf_save_post() overwrites $_POST['acf']
+		 * with the values it's given.
+		 *
+		 * @since ACF 6.8.11
+		 *
+		 * @param integer $id     The attachment ID.
+		 * @param array   $values The sidebar's ACF values.
+		 * @return void
+		 */
+		private function save_sidebar_field_values( $id, $values ) {
+			acf_save_post( $id, acf_filter_save_values( $values, _acf_get_attachment_save_args( $id ) ) );
 		}
 
 		/**
@@ -213,7 +281,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				)
 			);
 
-			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'] ) ) {
+			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true, 'gallery' ) ) {
 				wp_send_json_error();
 			}
 
@@ -253,6 +321,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 		 *
 		 * @date    13/12/2013
 		 * @since   ACF 5.0.0
+		 * @since   SCF 6.9.9 Attachment edit fields render only for users who can edit the attachment.
 		 *
 		 * @param   integer $id    The attachment ID.
 		 * @param   array   $field The field array.
@@ -261,7 +330,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 		public function render_attachment( $id, $field ) {
 			// Load attachment data.
 			$attachment = wp_prepare_attachment_for_js( $id );
-			$compat     = get_compat_media_markup( $id );
+			$compat     = current_user_can( 'edit_post', $id ) ? get_compat_media_markup( $id ) : array( 'item' => '' );
 
 			// Get attachment thumbnail (video).
 			if ( isset( $attachment['thumb']['src'] ) ) {
@@ -388,7 +457,7 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 				'data-mime_types'   => $field['mime_types'],
 				'data-insert'       => $field['insert'],
 				'data-columns'      => 4,
-				'data-nonce'        => wp_create_nonce( $field['key'] ),
+				'data-nonce'        => wp_create_nonce( 'acf_field_' . $this->name . '_' . $field['key'] ),
 			);
 
 			// Set gallery height with default of 400px and minimum of 200px.
@@ -779,8 +848,18 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 		 */
 		public function validate_value( $valid, $value, $field, $input ) {
 
+			if ( true !== $valid ) {
+				return $valid;
+			}
+
 			if ( empty( $value ) || ! is_array( $value ) ) {
 				$value = array();
+			}
+
+			foreach ( $value as $attachment_id ) {
+				if ( is_numeric( $attachment_id ) && ! wp_attachment_is_image( $attachment_id ) ) {
+					return __( 'File must be a valid image.', 'secure-custom-fields' );
+				}
 			}
 
 			if ( count( $value ) < $field['min'] ) {
@@ -913,6 +992,51 @@ if ( ! class_exists( 'acf_field_gallery' ) ) :
 		 */
 		public function format_value_for_rest( $value, $post_id, array $field ) {
 			return acf_format_numerics( $value );
+		}
+
+		/**
+		 * Formats the field value for JSON-LD output.
+		 *
+		 * @since 6.8.0
+		 *
+		 * @param mixed          $value   The value of the field.
+		 * @param integer|string $post_id The ID of the post.
+		 * @param array          $field   The field array.
+		 * @return mixed
+		 */
+		public function format_value_for_jsonld( $value, $post_id, $field ) {
+			if ( empty( $value ) || ! is_array( $value ) ) {
+				return null;
+			}
+
+			$image_field_type = acf_get_field_type( 'image' );
+			$images           = array();
+
+			foreach ( $value as $attachment_id ) {
+				// Create a temporary field config with the same output format.
+				$image_field = array(
+					'schema_output_format' => $field['schema_output_format'] ?? '',
+					'schema_property'      => $field['schema_property'] ?? '',
+				);
+
+				$formatted = $image_field_type->format_value_for_jsonld( $attachment_id, $post_id, $image_field );
+				if ( $formatted ) {
+					$images[] = $formatted;
+				}
+			}
+
+			return empty( $images ) ? null : $images;
+		}
+
+		/**
+		 * Returns an array of JSON-LD Property output types that are supported by this field type.
+		 *
+		 * @since 6.8
+		 *
+		 * @return string[]
+		 */
+		public function get_jsonld_output_types(): array {
+			return array( 'ImageObject', 'URL' );
 		}
 	}
 

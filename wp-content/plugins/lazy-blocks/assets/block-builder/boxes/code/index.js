@@ -3,37 +3,50 @@
  */
 import './editor.scss';
 
-import classnames from 'classnames/dedupe';
-
+import {
+	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
+	__experimentalToggleGroupControl,
+	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
+	__experimentalToggleGroupControlOption,
+	BaseControl,
+	Button,
+	Dropdown,
+	Notice,
+	SelectControl,
+	ToggleGroupControl as StableToggleGroupControl,
+	ToggleGroupControlOption as StableToggleGroupControlOption,
+	TabPanel,
+	ToggleControl,
+} from '@wordpress/components';
+import { useSelect } from '@wordpress/data';
+import { useEffect, useState } from '@wordpress/element';
+import { applyFilters } from '@wordpress/hooks';
 /**
  * WordPress dependencies.
  */
 import { __ } from '@wordpress/i18n';
-import { useState, useEffect } from '@wordpress/element';
-import { useSelect } from '@wordpress/data';
-import { applyFilters } from '@wordpress/hooks';
-import {
-	BaseControl,
-	SelectControl,
-	ToggleControl,
-	Button,
-	TabPanel,
-	Notice,
-	Dropdown,
-} from '@wordpress/components';
-
+import classnames from 'classnames/dedupe';
+import Box from '../../../components/box';
+import Select from '../../../components/select';
+import { getSlugWithNamespaceDash } from '../../../utils/block-slug';
 /**
  * Internal dependencies.
  */
 import CodeEditor from './component-react-ace';
-import Box from '../../../components/box';
-import Select from '../../../components/select';
+
+const ToggleGroupControl =
+	StableToggleGroupControl || __experimentalToggleGroupControl;
+const ToggleGroupControlOption =
+	StableToggleGroupControlOption || __experimentalToggleGroupControlOption;
 
 const {
 	plugin_version: pluginVersion,
 	wp_content_dir: wpContentDir,
 	is_pro: isPro,
 } = window.lazyblocksBlockBuilderData;
+
+const lzbWpAccentColor =
+	'var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9))';
 
 const icons = {
 	html: (
@@ -131,10 +144,11 @@ const icons = {
 			viewBox="0 0 17 18"
 			fill="none"
 			xmlns="http://www.w3.org/2000/svg"
+			style={{ color: lzbWpAccentColor }}
 		>
 			<path
 				d="M8.485 1.75C4.497 1.75 1.25 4.99408 1.25 8.985C1.25 12.973 4.497 16.22 8.485 16.22C12.473 16.22 15.72 12.973 15.72 8.985C15.72 4.99408 12.473 1.75 8.485 1.75ZM1.97933 8.985C1.97933 8.0427 2.18063 7.14708 2.54238 6.33897L5.64643 14.8401C3.47593 13.784 1.97933 11.5581 1.97933 8.985ZM8.485 15.4907C7.8461 15.4907 7.23054 15.3973 6.64708 15.2252L8.59878 9.55388L10.5972 15.0326C10.6117 15.0647 10.6263 15.0939 10.6438 15.1231C9.96993 15.3594 9.24351 15.4907 8.485 15.4907ZM9.38062 5.93638C9.77155 5.91596 10.1245 5.87512 10.1245 5.87512C10.4746 5.83427 10.4338 5.31791 10.0837 5.33833C10.0837 5.33833 9.03054 5.42001 8.3508 5.42001C7.71191 5.42001 6.63832 5.33833 6.63832 5.33833C6.28824 5.31791 6.2474 5.8547 6.59748 5.87512C6.59748 5.87512 6.93006 5.91596 7.28014 5.93638L8.29246 8.71369L6.86879 12.9818L4.49992 5.93638C4.89084 5.91596 5.24384 5.87512 5.24384 5.87512C5.59392 5.83427 5.55307 5.31791 5.20299 5.33833C5.20299 5.33833 4.14983 5.42001 3.47009 5.42001C3.34757 5.42001 3.20462 5.41709 3.05 5.41126C4.21402 3.64627 6.21239 2.47933 8.485 2.47933C10.1771 2.47933 11.7203 3.12698 12.8785 4.18598C12.8493 4.18306 12.8231 4.18014 12.7939 4.18014C12.155 4.18014 11.7028 4.73735 11.7028 5.33541C11.7028 5.8722 12.0121 6.32439 12.3417 6.86118C12.5897 7.29294 12.8785 7.85016 12.8785 8.65534C12.8785 9.21255 12.6655 9.85728 12.3826 10.7587L11.7349 12.9263L9.38062 5.93638ZM11.7553 14.6067L13.742 8.86247C14.1125 7.93476 14.238 7.19375 14.238 6.53152C14.238 6.2923 14.2234 6.07058 14.1942 5.86345C14.7018 6.79116 14.9907 7.85307 14.9907 8.985C14.9907 11.386 13.6895 13.4806 11.7553 14.6067Z"
-				fill="#3858E9"
+				fill="currentColor"
 			/>
 		</svg>
 	),
@@ -253,42 +267,35 @@ export default function CustomCodeSettings(props) {
 	const tabs = [
 		{
 			name: 'frontend',
-			title: addIconToFilename(
-				unifiedCode
-					? `block.${data.code_output_method}`
-					: `frontend.${data.code_output_method}`
-			),
-			className: 'lazyblocks-control-tabs-tab',
+			label: unifiedCode
+				? `block.${data.code_output_method}`
+				: `frontend.${data.code_output_method}`,
 		},
 	];
 
 	if (!unifiedCode) {
 		tabs.push({
 			name: 'editor',
-			title: addIconToFilename(`editor.${data.code_output_method}`),
-			className: 'lazyblocks-control-tabs-tab',
+			label: `editor.${data.code_output_method}`,
 		});
 	}
 
 	// Styles.
 	tabs.push({
 		name: 'block-style',
-		title: addIconToFilename('block.css'),
-		className: 'lazyblocks-control-tabs-tab',
+		label: 'block.css',
 	});
 	if (withEditorStyle) {
 		tabs.push({
 			name: 'editor-style',
-			title: addIconToFilename('editor.css'),
-			className: 'lazyblocks-control-tabs-tab',
+			label: 'editor.css',
 		});
 	}
 
 	// Scripts.
 	tabs.push({
 		name: 'view-script',
-		title: addIconToFilename('view.js'),
-		className: 'lazyblocks-control-tabs-tab',
+		label: 'view.js',
 	});
 
 	const settingsFilterData = { props, tab, setTab };
@@ -338,7 +345,7 @@ export default function CustomCodeSettings(props) {
 
 						if (state.isFocused && !state.isDisabled) {
 							newStyles = Object.assign(newStyles, {
-								borderColor: '#007cba',
+								borderColor: lzbWpAccentColor,
 							});
 						} else {
 							newStyles = Object.assign(newStyles, {
@@ -351,9 +358,9 @@ export default function CustomCodeSettings(props) {
 
 						if (state.isFocused) {
 							newStyles = Object.assign(newStyles, {
-								boxShadow: '0 0 0 1px #007cba',
+								boxShadow: `0 0 0 1px ${lzbWpAccentColor}`,
 								'&:hover': {
-									borderColor: '#007cba',
+									borderColor: lzbWpAccentColor,
 								},
 							});
 						}
@@ -416,7 +423,6 @@ export default function CustomCodeSettings(props) {
 										'Unified Block Code',
 										'lazy-blocks'
 									)}
-									__nextHasNoMarginBottom
 								>
 									<ToggleControl
 										id="lazyblocks-settings-code-single-output"
@@ -427,7 +433,6 @@ export default function CustomCodeSettings(props) {
 												code_single_output: value,
 											})
 										}
-										__nextHasNoMarginBottom
 									/>
 									<br />
 								</BaseControl>
@@ -437,7 +442,6 @@ export default function CustomCodeSettings(props) {
 										'With Editor Style',
 										'lazy-blocks'
 									)}
-									__nextHasNoMarginBottom
 								>
 									<ToggleControl
 										id="lazyblocks-settings-style-single-output"
@@ -449,7 +453,6 @@ export default function CustomCodeSettings(props) {
 											});
 											setWithEditorStyle(value);
 										}}
-										__nextHasNoMarginBottom
 									/>
 									<br />
 								</BaseControl>
@@ -458,7 +461,6 @@ export default function CustomCodeSettings(props) {
 						<BaseControl
 							id="lazyblocks-settings-output-in-editor"
 							label={__('Code Output in Editor', 'lazy-blocks')}
-							__nextHasNoMarginBottom
 						>
 							<SelectControl
 								id="lazyblocks-settings-output-in-editor"
@@ -493,8 +495,6 @@ export default function CustomCodeSettings(props) {
 								onChange={(value) =>
 									updateData({ code_show_preview: value })
 								}
-								__next40pxDefaultSize
-								__nextHasNoMarginBottom
 							/>
 						</BaseControl>
 					</>,
@@ -539,67 +539,65 @@ export default function CustomCodeSettings(props) {
 			renderContent={() => {
 				return applyFilters(
 					`lzb.constructor.code-settings.info`,
-					<>
-						{data.code_output_method === 'template' ? (
-							<Notice status="info" isDismissible={false}>
-								<div style={{ minWidth: '300px' }}>
+					data.code_output_method === 'template' ? (
+						<Notice status="info" isDismissible={false}>
+							<div style={{ minWidth: '300px' }}>
+								{__(
+									'Lazy Blocks will search for a template file in your theme directory. Read more:',
+									'lazy-blocks'
+								)}{' '}
+								<a
+									href={`https://www.lazyblocks.com/docs/blocks-code/theme-template/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_theme_template&utm_content=${pluginVersion}`}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
 									{__(
-										'Lazy Blocks will search for a template file in your theme directory. Read more:',
+										'How to use theme template',
+										'lazy-blocks'
+									)}
+								</a>
+							</div>
+						</Notice>
+					) : (
+						<Notice status="info" isDismissible={false}>
+							<div style={{ minWidth: '300px' }}>
+								<p className="description">
+									{__(
+										'Simple text field example see here:',
 										'lazy-blocks'
 									)}{' '}
 									<a
-										href={`https://www.lazyblocks.com/docs/blocks-code/theme-template/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_theme_template&utm_content=${pluginVersion}`}
+										href={`https://www.lazyblocks.com/docs/blocks-controls/text/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_control&utm_content=${pluginVersion}`}
 										target="_blank"
 										rel="noopener noreferrer"
 									>
-										{__(
-											'How to use theme template',
-											'lazy-blocks'
-										)}
+										https://www.lazyblocks.com/docs/blocks-controls/text/
 									</a>
-								</div>
-							</Notice>
-						) : (
-							<Notice status="info" isDismissible={false}>
-								<div style={{ minWidth: '300px' }}>
-									<p className="description">
-										{__(
-											'Simple text field example see here:',
-											'lazy-blocks'
-										)}{' '}
-										<a
-											href={`https://www.lazyblocks.com/docs/blocks-controls/text/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_control&utm_content=${pluginVersion}`}
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											https://www.lazyblocks.com/docs/blocks-controls/text/
-										</a>
-									</p>
-									<hr />
-									<p className="description">
-										{__(
-											'Note 1: if you use blocks as Metaboxes, you may leave this code editor blank.',
-											'lazy-blocks'
-										)}
-									</p>
-									<p className="description">
-										{__(
-											'Note 2: supported custom PHP callback to output block',
-											'lazy-blocks'
-										)}{' '}
-										<a
-											href={`https://www.lazyblocks.com/docs/blocks-code/php-callback/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_php_callback&utm_content=${pluginVersion}`}
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											https://www.lazyblocks.com/docs/blocks-code/php-callback/
-										</a>
-										.
-									</p>
-								</div>
-							</Notice>
-						)}
-					</>,
+								</p>
+								<hr />
+								<p className="description">
+									{__(
+										'Note 1: if you use blocks as Metaboxes, you may leave this code editor blank.',
+										'lazy-blocks'
+									)}
+								</p>
+								<p className="description">
+									{__(
+										'Note 2: supported custom PHP callback to output block',
+										'lazy-blocks'
+									)}{' '}
+									<a
+										href={`https://www.lazyblocks.com/docs/blocks-code/php-callback/?utm_source=plugin&utm_medium=block-builder&utm_campaign=how_to_use_php_callback&utm_content=${pluginVersion}`}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										https://www.lazyblocks.com/docs/blocks-code/php-callback/
+									</a>
+									.
+								</p>
+							</div>
+						</Notice>
+					),
 					settingsFilterData
 				);
 			}}
@@ -610,76 +608,72 @@ export default function CustomCodeSettings(props) {
 	const settingsOutputCode = applyFilters(
 		`lzb.constructor.code-settings.output-code`,
 		data.code_output_method !== 'template' ? (
-			<>
-				<BaseControl __nextHasNoMarginBottom>
-					<div
-						className={classnames(
-							'lzb-block-builder-output-code-wrapper',
-							isStyleTab && 'lzb-block-builder-output-code-style',
-							isScriptTab &&
-								'lzb-block-builder-output-code-script'
-						)}
-					>
-						<div className="lzb-block-builder-output-code-toolbar">
-							{settingsOutputMethod || null}
-							{settingsAdditional || null}
-							{settingsInfo || null}
-						</div>
-						<CodeEditor
-							key={`code_${tab}` + data.code_output_method}
-							mode={
-								// eslint-disable-next-line no-nested-ternary
-								isStyleTab
-									? 'css'
-									: // eslint-disable-next-line no-nested-ternary
-										isScriptTab
-										? 'javascript'
-										: data.code_output_method === 'html'
-											? 'handlebars'
-											: 'php'
-							}
-							onChange={(value) =>
-								updateData({
-									// eslint-disable-next-line no-nested-ternary
-									[isStyleTab
-										? `style_${tab.replace('-style', '')}`
-										: isScriptTab
-											? `script_${tab.replace('-script', '')}`
-											: `code_${tab}_html`]: value,
-								})
-							}
-							value={
-								// eslint-disable-next-line no-nested-ternary
-								isStyleTab && !isPro
-									? proStylesComment
-									: isScriptTab && !isPro
-										? proScriptComment
-										: data[
-												// eslint-disable-next-line no-nested-ternary
-												isStyleTab
-													? `style_${tab.replace('-style', '')}`
-													: isScriptTab
-														? `script_${tab.replace(
-																'-script',
-																''
-															)}`
-														: `code_${tab}_html`
-											]
-							}
-							minLines={13}
-							maxLines={30}
-							editorProps={{
-								// eslint-disable-next-line no-nested-ternary
-								id: `lzb-editor-${isStyleTab ? 'css' : isScriptTab ? 'js' : data.code_output_method}`,
-							}}
-							readOnly={
-								(isStyleTab && !isPro) ||
-								(isScriptTab && !isPro)
-							}
-						/>
+			<BaseControl>
+				<div
+					className={classnames(
+						'lzb-block-builder-output-code-wrapper',
+						isStyleTab && 'lzb-block-builder-output-code-style',
+						isScriptTab && 'lzb-block-builder-output-code-script'
+					)}
+				>
+					<div className="lzb-block-builder-output-code-toolbar">
+						{settingsOutputMethod || null}
+						{settingsAdditional || null}
+						{settingsInfo || null}
 					</div>
-				</BaseControl>
-			</>
+					<CodeEditor
+						key={`code_${tab}${data.code_output_method}`}
+						mode={
+							// eslint-disable-next-line no-nested-ternary
+							isStyleTab
+								? 'css'
+								: // eslint-disable-next-line no-nested-ternary
+									isScriptTab
+									? 'javascript'
+									: data.code_output_method === 'html'
+										? 'handlebars'
+										: 'php'
+						}
+						onChange={(value) =>
+							updateData({
+								// eslint-disable-next-line no-nested-ternary
+								[isStyleTab
+									? `style_${tab.replace('-style', '')}`
+									: isScriptTab
+										? `script_${tab.replace('-script', '')}`
+										: `code_${tab}_html`]: value,
+							})
+						}
+						value={
+							// eslint-disable-next-line no-nested-ternary
+							isStyleTab && !isPro
+								? proStylesComment
+								: isScriptTab && !isPro
+									? proScriptComment
+									: data[
+											// eslint-disable-next-line no-nested-ternary
+											isStyleTab
+												? `style_${tab.replace('-style', '')}`
+												: isScriptTab
+													? `script_${tab.replace(
+															'-script',
+															''
+														)}`
+													: `code_${tab}_html`
+										]
+						}
+						minLines={13}
+						maxLines={30}
+						editorProps={{
+							// eslint-disable-next-line no-nested-ternary
+							id: `lzb-editor-${isStyleTab ? 'css' : isScriptTab ? 'js' : data.code_output_method}`,
+						}}
+						readOnly={
+							(isStyleTab && !isPro) || (isScriptTab && !isPro)
+						}
+					/>
+				</div>
+			</BaseControl>
 		) : null,
 		settingsFilterData
 	);
@@ -690,18 +684,17 @@ export default function CustomCodeSettings(props) {
 		data.code_output_method === 'template' &&
 			currentTheme &&
 			currentTheme.stylesheet ? (
-			<>
-				<div className="lzb-block-builder-theme-template-wrapper">
-					<div className="lzb-block-builder-theme-template-toolbar">
-						{settingsOutputMethod || null}
-						{settingsAdditional || null}
-						{settingsInfo || null}
-					</div>
-					<CodeEditor
-						mode="bash"
-						value={`/${wpContentDir}/themes/${currentTheme.stylesheet}/
+			<div className="lzb-block-builder-theme-template-wrapper">
+				<div className="lzb-block-builder-theme-template-toolbar">
+					{settingsOutputMethod || null}
+					{settingsAdditional || null}
+					{settingsInfo || null}
+				</div>
+				<CodeEditor
+					mode="bash"
+					value={`/${wpContentDir}/themes/${currentTheme.stylesheet}/
 ├── blocks/
-│   └── lazyblock-${data.slug}/
+│   └── ${getSlugWithNamespaceDash(data.slug)}/
 │       ├── block.php                # Frontend & Editor template (required)
 │       │                            # This file is always used for block render
 │       │
@@ -722,12 +715,11 @@ export default function CustomCodeSettings(props) {
 │
 │   └── lazyblock-another-block/     # You can create multiple blocks
 │       ├── ...`}
-						minLines={5}
-						maxLines={10}
-						readOnly
-					/>
-				</div>
-			</>
+					minLines={5}
+					maxLines={10}
+					readOnly
+				/>
+			</div>
 		) : null,
 		settingsFilterData
 	);
@@ -756,7 +748,7 @@ export default function CustomCodeSettings(props) {
 						title: (
 							<>
 								{icons.wp}
-								{`${currentTheme.stylesheet}/blocks/lazyblock-${data.slug}`}
+								{`${currentTheme.stylesheet}/blocks/${getSlugWithNamespaceDash(data.slug)}`}
 							</>
 						),
 						className: 'lazyblocks-control-tabs-tab',
@@ -768,14 +760,27 @@ export default function CustomCodeSettings(props) {
 		);
 	} else if (data.code_output_method !== 'template') {
 		codeTabs = (
-			<TabPanel
-				className="lazyblocks-control-tabs"
-				activeClass="is-active"
-				tabs={tabs}
-				onSelect={(value) => setTab(value)}
+			<ToggleGroupControl
+				className="lazyblocks-control-tabs-toggle"
+				label={__('Code', 'lazy-blocks')}
+				hideLabelFromVision
+				isBlock
+				isAdaptiveWidth
+				value={tab}
+				onChange={(value) => setTab(value)}
+				__nextHasNoMarginBottom
+				__next40pxDefaultSize
 			>
-				{() => null}
-			</TabPanel>
+				{tabs.map((item) => (
+					<ToggleGroupControlOption
+						key={item.name}
+						value={item.name}
+						label={addIconToFilename(item.label)}
+						aria-label={item.label}
+						className="lazyblocks-control-tabs-tab"
+					/>
+				))}
+			</ToggleGroupControl>
 		);
 	}
 

@@ -139,7 +139,7 @@ class LazyBlocks_Tools {
 							'placeholder'          => '',
 							'characters_limit'     => '',
 							'width'                => '100',
-							'group'                => 'default',
+							'group'                => 'settings',
 							'hide_if_not_selected' => 'false',
 							'required'             => 'false',
 							'translate'            => 'false',
@@ -148,7 +148,13 @@ class LazyBlocks_Tools {
 						);
 
 						foreach ( $default_fields_to_remove as $field => $val ) {
-							if ( isset( $block['controls'][ $k ][ $field ] ) && $val === $block['controls'][ $k ][ $field ] ) {
+							$should_remove_field = isset( $block['controls'][ $k ][ $field ] ) && $val === $block['controls'][ $k ][ $field ];
+
+							if ( ! $should_remove_field && 'group' === $field && isset( $block['controls'][ $k ][ $field ] ) ) {
+								$should_remove_field = in_array( $block['controls'][ $k ][ $field ], array( 'default', 'settings', 'list' ), true );
+							}
+
+							if ( $should_remove_field ) {
 								unset( $block['controls'][ $k ][ $field ] );
 
 								if ( 'save_in_meta' === $field && isset( $block['controls'][ $field ]['save_in_meta_name'] ) ) {
@@ -172,10 +178,10 @@ class LazyBlocks_Tools {
 	/**
 	 * Clear PHP string code.
 	 *
-	 * @param string $string code string.
+	 * @param string $code_string code string.
 	 * @return string
 	 */
-	public function clean_php_string_code( $string ) {
+	public function clean_php_string_code( $code_string ) {
 		$str_replace  = array(
 			'  '      => '    ',
 			'array (' => 'array(',
@@ -187,13 +193,13 @@ class LazyBlocks_Tools {
 		);
 
 		// change 2-spaces to 4-spaces.
-		$string = str_replace( array_keys( $str_replace ), array_values( $str_replace ), $string );
+		$code_string = str_replace( array_keys( $str_replace ), array_values( $str_replace ), $code_string );
 
 		// correct formats '=> array('.
 		// additional spaces.
-		$string = preg_replace( array_keys( $preg_replace ), array_values( $preg_replace ), $string );
+		$code_string = preg_replace( array_keys( $preg_replace ), array_values( $preg_replace ), $code_string );
 
-		return $string;
+		return $code_string;
 	}
 
 	/**
@@ -245,9 +251,10 @@ class LazyBlocks_Tools {
 		$blocks    = lazyblocks()->blocks()->get_blocks( true, true, true );
 		$templates = lazyblocks()->templates()->get_templates( true, true );
 		$data      = array(
-			'blocks'    => array(),
-			'templates' => array(),
-			'nonce'     => wp_create_nonce( 'lzb-tools-import-nonce' ),
+			'blocks'       => array(),
+			'templates'    => array(),
+			'nonce'        => wp_create_nonce( 'lzb-tools-import-nonce' ),
+			'export_nonce' => wp_create_nonce( 'lzb-export-blocks-nonce' ),
 		);
 
 		if ( ! empty( $blocks ) ) {
@@ -282,7 +289,14 @@ class LazyBlocks_Tools {
 	 * @param string $type action type.
 	 */
 	public function activate( $post_ids, $type = 'activate' ) {
-		$count = count( $post_ids );
+		// Bulk actions pass any requested ids, so keep only blocks the user can edit.
+		$post_ids = array_values(
+			array_filter(
+				array_map( 'intval', (array) $post_ids ),
+				array( $this, 'can_edit_block' )
+			)
+		);
+		$count    = count( $post_ids );
 
 		if ( 0 === $count ) {
 			return;
@@ -303,6 +317,17 @@ class LazyBlocks_Tools {
 	}
 
 	/**
+	 * Whether the post is a block the current user can edit.
+	 *
+	 * @param int $post_id post id.
+	 *
+	 * @return bool
+	 */
+	private function can_edit_block( $post_id ) {
+		return 'lazyblocks' === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id );
+	}
+
+	/**
 	 * Deactivate blocks.
 	 *
 	 * @param array $post_ids post ids.
@@ -315,15 +340,16 @@ class LazyBlocks_Tools {
 	 * Activate block.
 	 */
 	public function maybe_activate_block() {
-		$blocks_activated  = filter_input( INPUT_GET, 'lazyblocks_activate_complete', FILTER_SANITIZE_NUMBER_INT );
+		$blocks_activated  = isset( $_GET['lazyblocks_activate_complete'] ) ? absint( $_GET['lazyblocks_activate_complete'] ) : 0;
 		$activation_type   = isset( $_GET['lazyblocks_activation_type'] ) ? sanitize_text_field( wp_unslash( $_GET['lazyblocks_activation_type'] ) ) : false;
-		$block_id_complete = filter_input( INPUT_GET, 'lazyblocks_block_id', FILTER_SANITIZE_NUMBER_INT );
+		$block_id_complete = isset( $_GET['lazyblocks_block_id'] ) ? absint( $_GET['lazyblocks_block_id'] ) : 0;
 
 		// Add notice for success activate.
 		if ( $blocks_activated ) {
 			$message = '';
 
-			if ( $block_id_complete ) {
+			// The id comes from the URL, so show the title only of a block the user can edit.
+			if ( $block_id_complete && $this->can_edit_block( $block_id_complete ) ) {
 				$block_title = get_the_title( $block_id_complete );
 
 				// translators: %s - block title.
@@ -473,34 +499,73 @@ class LazyBlocks_Tools {
 	 * Export JSON.
 	 */
 	public function maybe_export_json() {
-		$block_id  = filter_input( INPUT_GET, 'lazyblocks_export_block', FILTER_SANITIZE_NUMBER_INT );
-		$block_ids = filter_input_array(
-			INPUT_GET,
-			array(
-				'lazyblocks_export_blocks' => array(
-					'filter' => FILTER_SANITIZE_NUMBER_INT,
-					'flags'  => FILTER_REQUIRE_ARRAY,
-				),
-			)
-		);
-		$block_ids = is_array( $block_ids ) && isset( $block_ids['lazyblocks_export_blocks'] ) ? $block_ids['lazyblocks_export_blocks'] : array();
+		// Check if any export parameters are present.
+		$has_export_params = isset( $_GET['lazyblocks_export_block'] ) ||
+							isset( $_GET['lazyblocks_export_blocks'] ) ||
+							isset( $_GET['lazyblocks_export_templates'] ) ||
+							isset( $_GET['lazyblocks_export_nonce'] );
 
-		$template_ids = filter_input_array(
-			INPUT_GET,
-			array(
-				'lazyblocks_export_templates' => array(
-					'filter' => FILTER_SANITIZE_NUMBER_INT,
-					'flags'  => FILTER_REQUIRE_ARRAY,
-				),
-			)
-		);
-		$template_ids = is_array( $template_ids ) && isset( $template_ids['lazyblocks_export_templates'] ) ? $template_ids['lazyblocks_export_templates'] : array();
+		// Exit early if no export parameters - this is the normal case on every admin page.
+		if ( ! $has_export_params ) {
+			return;
+		}
 
-		if ( isset( $block_id ) && current_user_can( 'read_lazyblock', $block_id ) ) {
+		// Verify nonce for CSRF protection - required for all export operations.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nonce = isset( $_GET['lazyblocks_export_nonce'] ) ? sanitize_key( $_GET['lazyblocks_export_nonce'] ) : false;
+
+		if ( ! $nonce || ! wp_verify_nonce( $nonce, 'lzb-export-blocks-nonce' ) ) {
+			wp_die( esc_html__( 'Export permission denied.', 'lazy-blocks' ) );
+		}
+
+		// Read through `$_GET`, as the guard above and the nonce check already
+		// do. `filter_input` reads the SAPI request rather than the superglobal,
+		// so under PHPUnit it returns null however the test sets `$_GET` -- which
+		// left the capability check below unreachable from a test, and is why
+		// ExportPermissionTest had to re-implement that check rather than call
+		// this method.
+		//
+		// Malformed input is rejected, not coerced, matching what the old
+		// FILTER_SANITIZE_NUMBER_INT calls did. An array where a scalar is
+		// expected (`?lazyblocks_export_block[]=999`) must not collapse into a
+		// real block id -- `absint()` would turn it into 1 -- and a nested
+		// array element is dropped rather than counted. The plain `(int)` cast
+		// keeps a negative id negative so it matches no post, as before.
+		//
+		// The sanitization is the `is_scalar()` rejection plus the `(int)`
+		// casts; the sniffs cannot see through the foreach, and the nonce for
+		// this request was verified above.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
+		$block_id = isset( $_GET['lazyblocks_export_block'] ) && is_scalar( $_GET['lazyblocks_export_block'] )
+			? (int) wp_unslash( $_GET['lazyblocks_export_block'] )
+			: null;
+
+		$block_ids = array();
+		if ( isset( $_GET['lazyblocks_export_blocks'] ) && is_array( $_GET['lazyblocks_export_blocks'] ) ) {
+			foreach ( wp_unslash( $_GET['lazyblocks_export_blocks'] ) as $id ) {
+				if ( is_scalar( $id ) ) {
+					$block_ids[] = (int) $id;
+				}
+			}
+		}
+
+		$template_ids = array();
+		if ( isset( $_GET['lazyblocks_export_templates'] ) && is_array( $_GET['lazyblocks_export_templates'] ) ) {
+			foreach ( wp_unslash( $_GET['lazyblocks_export_templates'] ) as $id ) {
+				if ( is_scalar( $id ) ) {
+					$template_ids[] = (int) $id;
+				}
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
+
+		// Security: Only administrators with edit_lazyblocks capability can export.
+		// This prevents contributors from bypassing UI restrictions via direct URL access.
+		if ( isset( $block_id ) && current_user_can( 'edit_lazyblocks' ) ) {
 			$this->export_json( array( $block_id ) );
-		} elseif ( isset( $block_ids ) && ! empty( $block_ids ) && current_user_can( 'read_lazyblock', $block_ids[0] ) ) {
+		} elseif ( isset( $block_ids ) && ! empty( $block_ids ) && current_user_can( 'edit_lazyblocks' ) ) {
 			$this->export_json( $block_ids );
-		} elseif ( isset( $template_ids ) && ! empty( $template_ids ) && current_user_can( 'read_lazyblock', $template_ids[0] ) ) {
+		} elseif ( isset( $template_ids ) && ! empty( $template_ids ) && current_user_can( 'edit_lazyblocks' ) ) {
 			$this->export_json( $template_ids, 'templates' );
 		}
 	}
@@ -537,12 +602,24 @@ class LazyBlocks_Tools {
 			}
 		}
 
-		header( 'Content-Description: File Transfer' );
-		header( 'Content-disposition: attachment; filename=lzb-export-' . $type . '-' . date_i18n( 'Y-m-d' ) . '.json' );
-		header( 'Content-type: application/json; charset=utf-8' );
+		// A real export request reaches this before any output, so the guard
+		// changes nothing in production. Under PHPUnit the runner has already
+		// written to stdout, and each header() call would be promoted to a test
+		// error ("headers already sent") before the assertions get a chance.
+		if ( ! headers_sent() ) {
+			header( 'Content-Description: File Transfer' );
+			header( 'Content-disposition: attachment; filename=lzb-export-' . $type . '-' . date_i18n( 'Y-m-d' ) . '.json' );
+			header( 'Content-type: application/json; charset=utf-8' );
+		}
+
 		echo wp_json_encode( $result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
 
-		die();
+		// Filterable so PHPUnit can survive the call: a test that reaches this
+		// die() takes the whole runner with it, reporting a crashed process
+		// instead of the failed assertion. Production always terminates.
+		if ( apply_filters( 'lzb/export_json/die', true ) ) {
+			die();
+		}
 	}
 
 	/**
@@ -570,7 +647,7 @@ class LazyBlocks_Tools {
 			'help'                 => '',
 			'child_of'             => '',
 			'placement'            => 'content',
-			'group'                => 'default',
+			'group'                => 'settings',
 			'width'                => '100',
 			'hide_if_not_selected' => 'false',
 			'required'             => 'false',
@@ -664,18 +741,18 @@ class LazyBlocks_Tools {
 	 */
 	public function maybe_duplicate_block() {
 		$block_id          = filter_input( INPUT_GET, 'lazyblocks_duplicate_block', FILTER_SANITIZE_NUMBER_INT );
-		$block_id_complete = filter_input( INPUT_GET, 'lazyblocks_duplicate_complete', FILTER_SANITIZE_NUMBER_INT );
+		$block_id_complete = isset( $_GET['lazyblocks_duplicate_complete'] ) ? absint( $_GET['lazyblocks_duplicate_complete'] ) : 0;
 
 		// Duplicate block.
-		if ( isset( $block_id ) && current_user_can( 'read_lazyblock', $block_id ) ) {
+		if ( isset( $block_id ) && current_user_can( 'edit_lazyblocks' ) ) {
 			$this->duplicate_block( $block_id );
 		}
 
 		// Add notice for success duplicate.
-		if ( isset( $block_id_complete ) && $block_id_complete ) {
+		if ( $block_id_complete && $this->can_edit_block( $block_id_complete ) ) {
 			$post = get_post( $block_id_complete );
 
-			if ( isset( $post ) && $post ) {
+			if ( $post ) {
 				// translators: %s - post title.
 				$text = sprintf( esc_html__( 'Added new block \'%s\'.', 'lazy-blocks' ), $post->post_title );
 				$this->add_notice( $text, 'success' );
@@ -704,6 +781,10 @@ class LazyBlocks_Tools {
 		$post            = get_post( $block_id );
 		$current_user    = wp_get_current_user();
 		$new_post_author = $current_user->ID;
+
+		if ( ! $post || ! $this->can_edit_block( $post->ID ) ) {
+			return;
+		}
 
 		if ( isset( $post ) && $post ) {
 			$post_name    = $post->post_name;

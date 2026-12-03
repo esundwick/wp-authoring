@@ -13,6 +13,10 @@
 
 namespace ReactPress\Includes;
 
+if (!defined('ABSPATH')) {
+	exit;
+}
+
 use ReactPress\Admin\Utils;
 use WP_Post;
 
@@ -114,24 +118,23 @@ class Activator {
 			// SQL "IN" keyword
 			$post_type_placeholders = implode(', ', array_fill(0, count($post_type), '%s'));
 			$prepare_values = array_merge([$page_slug], $post_type);
-			$sql = $wpdb->prepare("
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- $post_type_placeholders only contains "%s" placeholders.
+			$page = $wpdb->get_var($wpdb->prepare("
 				SELECT ID
 				FROM $wpdb->posts
 				WHERE post_name = %s
 				AND post_type IN ($post_type_placeholders)
-			", $prepare_values);
-			$page = $wpdb->get_var($sql);
+			", $prepare_values));
+			// phpcs:enable
 		} else {
-			$sql = $wpdb->prepare("
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Lookup by slug across post types, not covered by core API.
+			$page = $wpdb->get_var($wpdb->prepare("
 				SELECT ID
 				FROM $wpdb->posts
 				WHERE post_name = %s
 				AND post_type = %s
-			", $page_slug, $post_type);
-			$page = $wpdb->get_var($sql);
+			", $page_slug, $post_type));
 		}
-
-		$page = $wpdb->get_var($sql);
 
 		if ($page)
 			return get_post($page);

@@ -1,23 +1,23 @@
 /**
  * WordPress dependencies.
  */
-import { __ } from '@wordpress/i18n';
-import { addFilter } from '@wordpress/hooks';
+
 import {
-	PanelBody,
-	TextControl,
 	CheckboxControl,
-	ToggleControl,
+	PanelBody,
 	RadioControl,
+	TextControl,
+	ToggleControl,
 } from '@wordpress/components';
+import { addFilter } from '@wordpress/hooks';
+import { __ } from '@wordpress/i18n';
 
 /**
  * Internal dependencies.
  */
 import BaseControl from '../../assets/components/base-control';
+import Choices from '../../assets/components/choices';
 import useBlockControlProps from '../../assets/hooks/use-block-control-props';
-
-import ComponentChoices from '../select/component-choices';
 
 /**
  * Control render in editor.
@@ -70,7 +70,6 @@ addFilter(
 
 								props.onChange(newVal);
 							}}
-							__nextHasNoMarginBottom
 						/>
 					))}
 				</BaseControl>
@@ -83,7 +82,6 @@ addFilter(
 					label={props.data.alongside_text}
 					checked={!!val}
 					onChange={props.onChange}
-					__nextHasNoMarginBottom
 				/>
 			</BaseControl>
 		);
@@ -138,8 +136,6 @@ addFilter(
 											alongside_text: value,
 										})
 									}
-									__next40pxDefaultSize
-									__nextHasNoMarginBottom
 								/>
 							</div>
 							<div>
@@ -162,7 +158,6 @@ addFilter(
 											checked: value ? 'true' : 'false',
 										})
 									}
-									__nextHasNoMarginBottom
 								/>
 							</div>
 						</div>
@@ -186,14 +181,13 @@ addFilter(
 									multiple: value ? 'true' : 'false',
 								})
 							}
-							__nextHasNoMarginBottom
 						/>
 					</BaseControl>
 				</PanelBody>
 				{data.multiple === 'true' && (
 					<>
 						<PanelBody>
-							<ComponentChoices
+							<Choices
 								value={data.choices}
 								onChange={(val) => updateData({ choices: val })}
 							/>

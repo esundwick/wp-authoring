@@ -1,10 +1,10 @@
-=== ReactPress - Create React App for Wordpress ===
+=== ReactPress ===
 Contributors: rockiger
 Tags: react, embed, developer, javascript, js
-Requires at least: 5.0
-Tested up to: 6.7.2
-Requires PHP: 7.4
-Stable tag: 3.4.0
+Requires at least: 5.9
+Tested up to: 7.1
+Requires PHP: 8.0
+Stable tag: 3.4.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,6 +54,10 @@ To develop React apps your WordPress instance needs access to:
 
 == Upgrade Notice ==
 
+= 3.4.2 =
+Security hardening: protects password-protected content and removes admin data and scripts from the generated index.html. Update recommended.
+
+= 3.0.0 =
 Release 3.0.0+ does change page information differently. Backward compatibility has to be broken for that. Downgrading won't work without reacreating pages.
 
 Upgrades should be smoothless.
@@ -69,6 +73,26 @@ Upgrades should be smoothless.
 4. The React app is deployed on the public server.
 
 == Changelog ==
+
+= 3.4.2 =
+
+* Security: Fixed exposure of password-protected content and the post password in the reactPress JavaScript object. Only whitelisted post fields are passed to apps. Thanks to [kta1kri](https://github.com/kta1kri) for reporting this issue.
+* Security: The app index.html is now downloaded as an anonymous visitor. Admin bar, nonces and user names no longer end up in the public file.
+* Security: Hardened the index.html sanitizer. All inline scripts are removed, script files are only kept from wp-includes, plugins and themes, SVG animation elements, CSS @import, off-site srcset images and data: URLs (except raster images) are removed.
+* Security: Fixed script injection by authors through the former "var reactPress" replacement in index.html.
+* App names with uppercase letters are supported.
+* Fixed a PHP warning when an app has no vite.config file.
+* The app list is always stored as a list.
+* Tested with WordPress 7.1.
+
+= 3.4.1 =
+
+* Security fix for CVE-2026-92712. Admin AJAX requests now require an administrator and a valid nonce.
+* index.html is only downloaded from a page already assigned to the app on this site. Remote URLs are rejected, and redirects off the site are not followed.
+* Downloaded HTML is sanitized before it is written into the app directory.
+* Stop exposing session tokens and other private user data in the reactPress JavaScript object. Public profile fields are still available.
+* Page templates can no longer be pointed outside the plugin directory.
+* Tested with WordPress 7.1.
 
 = 3.4.0 =
 

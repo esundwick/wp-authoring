@@ -9,11 +9,13 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 # Add shortcodes.
 add_action( 'init', 'members_register_shortcodes' );
 
-add_filter( 'login_form_bottom', 'members_login_form_bottom' );
 add_filter( 'login_redirect', 'members_login_redirect', 9, 3 );
 
 /**
@@ -43,10 +45,6 @@ function members_register_shortcodes() {
 
 	// Add the `[members_not_logged_in]` shortcode.
 	add_shortcode( 'members_not_logged_in', 'members_not_logged_in_shortcode' );
-
-	// @deprecated 0.2.0.
-	add_shortcode( 'get_avatar', 'members_get_avatar_shortcode' );
-	add_shortcode( 'avatar',     'members_get_avatar_shortcode' );
 }
 
 /**
@@ -61,6 +59,9 @@ function members_register_shortcodes() {
  */
 function members_is_user_logged_in_shortcode( $attr, $content = null ) {
 
+	if ( ! is_null( $content ) && ! is_feed() )
+		members_do_not_cache_page( 'members_logged_in' );
+
 	return is_feed() || ! is_user_logged_in() || is_null( $content ) ? '' : do_shortcode( $content );
 }
 
@@ -74,6 +75,10 @@ function members_is_user_logged_in_shortcode( $attr, $content = null ) {
  * @return string
  */
 function members_not_logged_in_shortcode( $attr, $content = null ) {
+
+	// Unlike [members_logged_in], this shows in feeds too, so feeds differ by login as well.
+	if ( ! is_null( $content ) )
+		members_do_not_cache_page( 'members_not_logged_in' );
 
 	return is_user_logged_in() || is_null( $content ) ? '' : do_shortcode( $content );
 }
@@ -110,6 +115,8 @@ function members_access_check_shortcode( $attr, $content = null ) {
 	// If there's no content or if viewing a feed, return an empty string.
 	if ( is_null( $content ) || is_feed() )
 		return '';
+
+	members_do_not_cache_page( 'members_access' );
 
 	$user_can = false;
 
@@ -212,9 +219,22 @@ function members_access_check_shortcode( $attr, $content = null ) {
  *
  * @since  0.1.0
  * @access public
+ * @param array $attr Shortcode attributes.
  * @return string
  */
-function members_login_form_shortcode() {
+function members_login_form_shortcode( $attr = [] ) {
+    // Default attributes
+    $defaults = array(
+        'echo'     => false,
+        'redirect' => members_get_login_form_page_url(),
+    );
+    
+    // Merge user attributes with defaults
+    $attr = shortcode_atts( $defaults, $attr, 'members_login_form' );
+
+    // Visitors see the form; members see "You are already logged in."
+    members_do_not_cache_page( 'login_form' );
+
     ob_start();
     if ( is_user_logged_in() ) { ?>
         <div class="members-login-form">
@@ -234,10 +254,20 @@ function members_login_form_shortcode() {
                 font-weight: 500;
             }
         </style>
-    <?php } else { ?>
+    <?php } else {
+        // Let two-factor and CAPTCHA plugins hook into this form like they do on wp-login.php.
+        members_login_form_enqueue_scripts();
+
+        // Add the login_form_bottom filter only for this specific Members shortcode form
+        add_filter( 'login_form_bottom', 'members_login_form_bottom' );
+        ?>
         <div class="members-login-form">
-            <?php echo wp_login_form( array( 'echo' => false ) ); ?>
+            <?php echo wp_login_form( $attr ); ?>
         </div>
+        <?php
+        // Remove the filter after rendering to avoid affecting other login forms
+        remove_filter( 'login_form_bottom', 'members_login_form_bottom' );
+        ?>
         <style>
             .members-login-form * {
                 box-sizing: border-box;
@@ -294,8 +324,105 @@ function members_login_form_shortcode() {
 }
 
 /**
- * Filters the login redirect URL to send failed logins back to the
- * referrer with a query arg of `login=failed`.
+ * Returns the URL of the page the login form is on, minus the query args Members adds after a
+ * failed login.
+ *
+ * @since  3.2.28
+ * @access public
+ * @return string
+ */
+function members_get_login_form_page_url() {
+
+    $url = ( is_ssl() ? 'https://' : 'http://' ) . ( isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '' ) . ( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' );
+
+    return esc_url_raw( remove_query_arg( array( 'login', 'members_login_error' ), $url ) );
+}
+
+/**
+ * Loads the login scripts two-factor and CAPTCHA plugins normally add only to wp-login.php, so
+ * they also work on Members login forms. Runs once per page.
+ *
+ * @since  3.2.28
+ * @access public
+ * @return void
+ */
+function members_login_form_enqueue_scripts() {
+
+    static $done = false;
+
+    if ( $done ) {
+        return;
+    }
+
+    $done = true;
+
+    // Wordfence Login Security: its login script finds any form with the standard WordPress login
+    // fields and adds the 2FA code prompt (and its CAPTCHA) to it.
+    if ( class_exists( '\WordfenceLS\Controller_WordfenceLS' ) && method_exists( '\WordfenceLS\Controller_WordfenceLS', 'shared' ) ) {
+        $wordfence = \WordfenceLS\Controller_WordfenceLS::shared();
+
+        if ( is_callable( array( $wordfence, '_login_enqueue_scripts' ) ) ) {
+            $wordfence->_login_enqueue_scripts();
+        }
+    }
+
+    /**
+     * Fires when a Members login form is shown, for plugins that need to add their login scripts.
+     *
+     * @since 3.2.28
+     */
+    do_action( 'members_login_form_enqueue_scripts' );
+}
+
+/**
+ * Whether the current login request came from a Members login form.
+ *
+ * @since  3.2.28
+ * @access public
+ * @return bool
+ */
+function members_is_login_form_request() {
+
+    if ( ! empty( $_POST['members_login_form'] ) ) {
+        return true;
+    }
+
+    // Forms rendered before 3.2.28 (e.g. still in a page cache) send a nonce instead.
+    return isset( $_POST['members_login_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['members_login_nonce'] ) ), 'members_login_form' );
+}
+
+/**
+ * Returns the message to show for a failed login. Errors that would reveal whether a username or
+ * email exists all get the same generic message.
+ *
+ * @since  3.2.28
+ * @access public
+ * @param  \WP_Error|mixed  $error  Login error.
+ * @return string
+ */
+function members_get_login_error_message( $error ) {
+
+    $generic = __( 'Invalid username or password.', 'members' );
+
+    if ( ! is_wp_error( $error ) ) {
+        return $generic;
+    }
+
+    $code = $error->get_error_code();
+
+    if ( ! $code || in_array( $code, array( 'invalid_username', 'invalid_email', 'incorrect_password', 'invalidcombo' ), true ) ) {
+        return $generic;
+    }
+
+    // Other errors (e.g. a security plugin's lockout notice) are shown, minus any username.
+    $message = preg_replace( '/<strong>[^<]+<\/strong>\s*(is not registered|was not found)/i', __( 'the username or email', 'members' ), $error->get_error_message() );
+
+    return '' !== trim( wp_strip_all_tags( $message ) ) ? $message : $generic;
+}
+
+/**
+ * Sends failed logins from a Members login form back to the form with an error message, and
+ * successful logins on to the form's redirect URL.
  *
  * @since 3.2.18
  *
@@ -305,28 +432,81 @@ function members_login_form_shortcode() {
  * @return string                The redirect URL.
  */
 function members_login_redirect( $redirect_to, $request, $user ) {
-    if ( ! isset( $_POST['members_redirect_to'] ) ) {
+
+    if ( ! members_is_login_form_request() ) {
         return $redirect_to;
-    } elseif ( empty( $user ) || is_wp_error( $user ) ) {
-        wp_redirect( str_replace('?login=failed', '', $_SERVER['HTTP_REFERER']) . '?login=failed' );
-        die;
-    } else {
-        return str_replace('?login=failed', '', $_SERVER['HTTP_REFERER']);
     }
+
+    if ( $user instanceof \WP_User ) {
+        return remove_query_arg( array( 'login', 'members_login_error' ), $redirect_to );
+    }
+
+    // Send them back to the page the form is on. Only same-site URLs are allowed.
+    $form_page = isset( $_POST['members_login_page'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['members_login_page'] ) ) ) : '';
+
+    if ( ! $form_page ) {
+        $form_page = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+    }
+
+    // Keep the message for the next page load. A random key in the URL (instead of a PHP session)
+    // keeps it tied to this one redirect and doesn't stop the page from being cached.
+    $key = wp_generate_password( 20, false );
+
+    set_transient( 'members_login_error_' . $key, members_get_login_error_message( $user ), 5 * MINUTE_IN_SECONDS );
+
+    $form_page = add_query_arg(
+        array(
+            'login'               => 'failed',
+            'members_login_error' => $key,
+        ),
+        remove_query_arg( array( 'login', 'members_login_error' ), $form_page )
+    );
+
+    wp_safe_redirect( $form_page );
+    exit;
 }
 
 /**
- * Filters the login form bottom output to add an error message if the login has failed.
+ * Filters the login form bottom output to mark the form as a Members form and show the error
+ * message after a failed login. This is only added to Members shortcode forms.
  *
  * @since 3.2.18
  *
  * @return string The HTML to output below the login form.
  */
 function members_login_form_bottom() {
-    $output = '<input type="hidden" name="members_redirect_to" value="1" />';
 
-    if ( isset( $_GET['login'] ) && $_GET['login'] == 'failed' ) {
-        $output .= '<p class="members-login-notice members-login-error">' . esc_html( 'Invalid username or password.', 'members' ) . '</p>';
+    // Marks the submission as a Members form and tells us where to send failed logins.
+    $output  = '<input type="hidden" name="members_login_form" value="1" />';
+    $output .= '<input type="hidden" name="members_login_page" value="' . esc_url( members_get_login_form_page_url() ) . '" />';
+
+    if ( isset( $_GET['login'] ) && 'failed' === $_GET['login'] ) {
+
+        $key           = isset( $_GET['members_login_error'] ) ? sanitize_key( wp_unslash( $_GET['members_login_error'] ) ) : '';
+        $error_message = $key ? get_transient( 'members_login_error_' . $key ) : '';
+
+        if ( ! $error_message || ! is_string( $error_message ) ) {
+            $error_message = __( 'Invalid username or password.', 'members' );
+        }
+
+        // Allow specific HTML tags in error messages
+        $allowed_html = array(
+            'a' => array(
+                'href' => array(),
+                'title' => array(),
+                'target' => array(),
+                'rel' => array(),
+                'class' => array(),
+            ),
+            'br' => array(),
+            'em' => array(),
+            'strong' => array(),
+            'p' => array('class' => array()),
+            'span' => array('class' => array()),
+            'div' => array('class' => array()),
+        );
+
+        $output .= '<p class="members-login-notice members-login-error">' . wp_kses( $error_message, $allowed_html ) . '</p>';
     }
 
     return $output;

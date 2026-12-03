@@ -4,9 +4,9 @@
 * Tags: gutenberg, blocks, custom, meta, fields
 * Donate link: https://www.lazyblocks.com/pro/?utm_source=wordpress.org&utm_medium=readme&utm_campaign=donate
 * Requires at least: 6.2
-* Tested up to: 6.8
-* Requires PHP: 7.2
-* Stable tag: 4.0.3
+* Tested up to: 7.2
+* Requires PHP: 8.3
+* Stable tag: 4.5.2
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -138,6 +138,126 @@ The manual installation method involves downloading our Lazy Blocks plugin and u
 3. Available block controls
 
 ## Changelog
+
+= 4.5.2 - Nov 17, 2026 =
+
+* added a Live Preview button on the WordPress.org plugin page, with a sample Hero block to try
+* fixed a fatal error with WPML when a block has a Repeater inside another Repeater with translatable controls
+* fixed inline styles with a colon or semicolon inside a value, such as a background image URL, being cut in the editor when the block output uses `useBlockProps`
+* fixed the block builder marking a block as changed and offering Undo as soon as it opens
+* fixed the block builder sidebar staying empty after creating a block on sites with `SCRIPT_DEBUG` enabled
+* **Pro:**
+* fixed Undo in the block builder making a block look saved while a collection change stayed unsaved
+
+= 4.5.1 - Oct 26, 2026 =
+
+* fixed style variations in the block builder ignoring typing in the Name and Label fields and staying in the list after removal
+
+= 4.5.0 - Oct 24, 2026 =
+
+* added WordPress 7.2 compatibility
+* requires PHP version 8.3 or higher
+* redesigned the block builder: a block card with the icon, title, description and an editable slug, a control picker laid out like the block inserter, and control settings grouped into Settings, Layout and Behavior
+* improved the block builder controls list: one actions menu per control, double-click to rename, arrow keys to move the selection, and a button to copy the control name
+* added border, background, duotone, sticky position, interactivity, text columns, text shadow (WordPress 7.2), width and height supports to the block builder, all off by default
+* added a block builder notice when style supports are enabled but the frontend output has no `useBlockProps` wrapper
+* added abilities for AI agents on WordPress 6.9+ to list, read, create and update blocks: `lazy-blocks/list-blocks`, `lazy-blocks/get-block`, `lazy-blocks/create-block`, `lazy-blocks/update-block`
+* added block context to PHP output, so a block that uses context such as `postId` and `postType` receives it in `$context`
+* added an editor notice when saving block data in the block builder fails
+* improved post editor loading: the icon list loads only when an icon picker opens, and control scripts are a third smaller
+* removed the `date_i18n` script that loaded on every admin screen; code that enqueued this handle needs to load its own copy
+* security fix: users who cannot edit Lazy Blocks could save block data, preview blocks in the block builder, and activate, deactivate or duplicate blocks
+* fixed the `useBlockProps` wrapper and InnerBlocks output losing unquoted classes, boolean attributes, Interactivity API directives, JSON values and custom element names
+* fixed block icons losing circle, line and polygon shapes and stroke attributes
+* fixed InnerBlocks content not keeping `\1`, `$1` and backslashes as written
+* fixed Repeater rows not opening with the Enter and Space keys
+* fixed Image, File and Gallery controls picking up a file's temporary preview while it is still uploading
+* **Pro:**
+* added editing of a custom slug namespace in the block card
+* added a "Where is my license key?" link next to the license key field
+* security fix: Collections, the Posts and Users controls and license activation did not check user permissions, and showed user emails and names to users who cannot list users
+* security fix: custom CSS could close the tag it is printed in
+* fixed a malformed saved collection breaking the editor for every user
+
+= 4.4.2 - Oct 12, 2026 =
+
+* improved page and editor loading speed on sites with many blocks
+* fixed WPML offering block settings such as select values, colors and block IDs for translation when no control of the block is marked **Translate**
+* **Pro:**
+* improved page loading speed on sites with a few dozen blocks or more, which could take several seconds since Pro 4.1
+* fixed a failed plugin update on the Plugins screen holding back the other updates queued after it until the page was reloaded
+
+= 4.4.1 - Aug 31, 2026 =
+
+* changed Lazy Blocks to stay active next to Lazy Blocks Pro instead of being deactivated
+
+= 4.4.0 - Aug 26, 2026 =
+
+* added WordPress 7.1 compatibility
+* added filters for extending how a block renders in the editor preview
+* improved the Gallery control in the block builder, which now previews its images in a grid
+* improved Gallery control loading speed on galleries with many images, fetching image data in one request instead of one per image
+* fixed dragging values in a multi-select control inside the editor canvas
+* fixed Image, File and Gallery values not being read when written as raw JSON in block markup
+* fixed Repeater values not being read when written as a raw array in block markup
+* **Pro:**
+* added a Rich Text control that edits inline the way a core block does, and rebuilt the wizard presets on it
+* fixed the update notice still offering a version already installed
+
+= 4.3.1 - Jun 11, 2026 =
+
+* improved performance by caching prepared `get_blocks()` results within a single request
+* fixed Lazy Blocks role capability sync to run once on plugin upgrade instead of on every admin request
+* **Pro:**
+* fixed SEO frontend preload performance by batching initial block renders in a single request
+* fixed code editor syntax highlighting when system dark mode is enabled
+
+= 4.3.0 - May 4, 2026 =
+
+* added compatibility for WordPress 7.0
+* added support Groups **Content** and **List** groups for controls in Inspector
+* fixed Checkbox with multiple options and **Save in Meta** error
+* fixed possible vulnerability - stronger checks on who can change block code (editor, front-end output, and scripts), so permissions are respected even if something tries to update block meta outside the normal editor
+* fixed displaying unfinished block drafts with an empty slug
+* minor fixes and changes
+
+= 4.2.1 - Feb 4, 2026 =
+
+* fixed context-aware capability check for PHP block rendering (resolves XSS)
+
+= 4.2.0 - Dec 3, 2025 =
+
+* added caching for the get_blocks() function to prevent loading block custom posts on every page load. This fixes the issue with heavy SQL calls on sites using a large number of blocks (20+)
+* fixed URL control inside the 'content' placement. Since you asked to keep it working in Content, we restored the control here and now display settings in a Modal - this is a workaround for Gutenberg limitations with URL components inside iframe preview
+* fixed required control check and post locking when a block is rendered inside a preview example
+* **Pro:**
+* added Link control: <https://www.lazyblocks.com/docs/blocks-controls/link/>
+* added Token Field control: <https://www.lazyblocks.com/docs/blocks-controls/token-field/>
+* added Token Field appearance for Taxonomy control
+* fixed incorrect path display for theme template code folder for blocks with custom namespace
+
+= 4.1.1 - Sep 25, 2025 =
+
+* security fix: prevent unauthorized block export access
+* added `$content` attribute to `lzb/block_render/output` filters
+* **Pro:**
+* fixed rendering blocks in widgets screen when Rank Math is active
+
+= 4.1.0 - Aug 18, 2025 =
+
+* !breaking change - in Theme Templates renamed `$context` to `$render_location` to use `$context` for Gutenberg blocks Context feature instead: <https://www.lazyblocks.com/docs/blocks-code/relationships/>
+* requires PHP version 8.0 or higher, with version 8.3 and above recommended
+* added JS filter for devs: `lzb.registerBlockType.args`
+* added PHP filters for devs: `lzb/register_blocks`, `lzb/get_blocks`
+* fixed content wrapper controls color inheritance from parent
+* fixed losing focus from input fields in the inspector controls when block render preview updated
+* fixed URL control rendering in Content - display fallback Text control
+* disable possibility to add URL control inside Repeater inserted inside Content
+* remove child controls when the repeater control removed
+* minor fixes
+* **Pro:**
+* added support for block relations and context
+* improved block content retrieval for SEO plugins to enable accurate analysis and added preload to prevent multiple fetches on editor page load. Learn more -> <https://www.lazyblocks.com/docs/blocks-code/relationships/>
 
 = 4.0.3 - Jul 7, 2025 =
 

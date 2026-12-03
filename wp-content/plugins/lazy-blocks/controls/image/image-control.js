@@ -2,7 +2,8 @@
 /**
  * WordPress dependencies.
  */
-import { __ } from '@wordpress/i18n';
+
+import { isBlobURL } from '@wordpress/blob';
 import { MediaPlaceholder } from '@wordpress/block-editor';
 import {
 	BaseControl,
@@ -11,6 +12,7 @@ import {
 	withNotices,
 } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
+import { __ } from '@wordpress/i18n';
 
 const ALLOWED_MEDIA_TYPES = ['image'];
 
@@ -27,13 +29,15 @@ function ImageControl(props) {
 	} = props;
 
 	const { mediaUpload, imagePreviewData } = useSelect((select) => {
-		const { getMedia } = select('core');
+		const { getEntityRecord } = select('core');
 
 		let preview = false;
 
 		if (value && Object.keys(value).length) {
 			if (value.id) {
-				const mediaImg = getMedia(value.id) || false;
+				const mediaImg =
+					getEntityRecord('postType', 'attachment', value.id) ||
+					false;
 
 				if (mediaImg) {
 					preview = {
@@ -71,12 +75,7 @@ function ImageControl(props) {
 	}
 
 	return (
-		<BaseControl
-			id={label}
-			label={label}
-			help={help}
-			__nextHasNoMarginBottom
-		>
+		<BaseControl id={label} label={label} help={help}>
 			<div className="lzb-gutenberg-image-wrap">
 				{!value || !Object.keys(value).length ? (
 					<MediaPlaceholder
@@ -97,6 +96,11 @@ function ImageControl(props) {
 							name: __('image', 'lazy-blocks'),
 						}}
 						onSelect={(image) => {
+							// Uploads report a temporary blob URL first, keep the placeholder until the attachment arrives.
+							if (isBlobURL(image?.url)) {
+								return;
+							}
+
 							onChange(image);
 						}}
 						onSelectURL={
@@ -123,6 +127,10 @@ function ImageControl(props) {
 									allowedTypes: ALLOWED_MEDIA_TYPES,
 									filesList: files,
 									onFileChange: (image) => {
+										if (isBlobURL(image[0]?.url)) {
+											return;
+										}
+
 										onChange(image[0]);
 									},
 									onError: (message) => {

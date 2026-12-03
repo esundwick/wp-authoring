@@ -30,12 +30,15 @@
 
 namespace ReactPress\Includes;
 
+if (!defined('ABSPATH')) {
+	exit;
+}
+
 //* The class responsible for defining all actions that occur in the admin area.
 use ReactPress\Admin\Admin;
 
 //* The class responsible for defining internationalization functionality
 //* of the plugin.
-use ReactPress\Includes\I18n;
 
 //* The class responsible for orchestrating the actions and filters of the 
 //* core plugin.
@@ -93,7 +96,6 @@ class Core {
 		$this->plugin_name = 'reactpress';
 
 		$this->load_dependencies();
-		$this->set_locale();
 		$this->define_admin_hooks();
 		$this->define_public_hooks();
 	}
@@ -118,21 +120,6 @@ class Core {
 		$this->loader = new Loader();
 	}
 
-	/**
-	 * Define the locale for this plugin for internationalization.
-	 *
-	 * Uses the Reactpress_i18n class in order to set the domain and to register the hook
-	 * with WordPress.
-	 *
-	 * @since    1.0.0
-	 * @access   private
-	 */
-	private function set_locale() {
-
-		$plugin_i18n = new I18n();
-
-		$this->loader->add_action('plugins_loaded', $plugin_i18n, 'load_plugin_textdomain');
-	}
 
 	/**
 	 * Register all of the hooks related to the admin area functionality

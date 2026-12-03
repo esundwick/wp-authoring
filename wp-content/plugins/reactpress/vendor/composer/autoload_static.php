@@ -7,7 +7,7 @@ namespace Composer\Autoload;
 class ComposerStaticInitd3b48f03525da21be99b91e9c39bdd9f
 {
     public static $prefixLengthsPsr4 = array (
-        'R' => 
+        'R' =>
         array (
             'ReactPress\\User\\' => 16,
             'ReactPress\\Includes\\' => 20,
@@ -16,15 +16,15 @@ class ComposerStaticInitd3b48f03525da21be99b91e9c39bdd9f
     );
 
     public static $prefixDirsPsr4 = array (
-        'ReactPress\\User\\' => 
+        'ReactPress\\User\\' =>
         array (
             0 => __DIR__ . '/../..' . '/public',
         ),
-        'ReactPress\\Includes\\' => 
+        'ReactPress\\Includes\\' =>
         array (
             0 => __DIR__ . '/../..' . '/includes',
         ),
-        'ReactPress\\Admin\\' => 
+        'ReactPress\\Admin\\' =>
         array (
             0 => __DIR__ . '/../..' . '/admin',
         ),
@@ -38,8 +38,8 @@ class ComposerStaticInitd3b48f03525da21be99b91e9c39bdd9f
         'ReactPress\\Includes\\Activator' => __DIR__ . '/../..' . '/includes/Activator.php',
         'ReactPress\\Includes\\Core' => __DIR__ . '/../..' . '/includes/Core.php',
         'ReactPress\\Includes\\Deactivator' => __DIR__ . '/../..' . '/includes/Deactivator.php',
-        'ReactPress\\Includes\\I18n' => __DIR__ . '/../..' . '/includes/I18n.php',
         'ReactPress\\Includes\\Loader' => __DIR__ . '/../..' . '/includes/Loader.php',
+        'ReactPress\\Includes\\PostFrontend' => __DIR__ . '/../..' . '/includes/PostFrontend.php',
         'ReactPress\\User\\User' => __DIR__ . '/../..' . '/public/User.php',
     );
 

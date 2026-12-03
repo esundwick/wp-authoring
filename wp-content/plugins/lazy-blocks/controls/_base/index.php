@@ -94,7 +94,7 @@ class LazyBlocks_Control {
 		'help'                 => '',
 		'child_of'             => '',
 		'placement'            => 'content',
-		'group'                => 'default',
+		'group'                => 'settings',
 		'width'                => '100',
 		'hide_if_not_selected' => 'false',
 		'required'             => 'false',
@@ -130,7 +130,7 @@ class LazyBlocks_Control {
 		add_filter( 'lzb/controls/all', array( $this, 'get_control_data' ) );
 		add_filter(
 			'lzb/control_value',
-			function( $value, $control_data, $block_data, $context ) {
+			function ( $value, $control_data, $block_data, $context ) {
 				if ( ! $control_data || $this->name !== $control_data['type'] ) {
 					return $value;
 				}
@@ -145,7 +145,7 @@ class LazyBlocks_Control {
 		add_action( 'enqueue_block_editor_assets', array( $this, 'register_assets' ) );
 		add_action(
 			'enqueue_block_editor_assets',
-			function() {
+			function () {
 				$blocks = lazyblocks()->blocks()->get_blocks();
 
 				// Skip assets enqueue if there are no blocks.
@@ -155,6 +155,7 @@ class LazyBlocks_Control {
 				}
 
 				foreach ( (array) $this->get_script_depends() as $script ) {
+					self::add_vendor_dependency( $script );
 					wp_enqueue_script( $script );
 				}
 			},
@@ -162,7 +163,7 @@ class LazyBlocks_Control {
 		);
 		add_action(
 			'enqueue_block_assets',
-			function() {
+			function () {
 				if ( ! is_admin() ) {
 					return;
 				}
@@ -181,6 +182,33 @@ class LazyBlocks_Control {
 			},
 			11
 		);
+	}
+
+	/**
+	 * Make a control script of this plugin depend on the shared controls vendor chunk.
+	 * Webpack moves libraries used by several controls (dnd-kit, array-move) into
+	 * build/controls-vendor.js, and every build/control-* script waits for it to load.
+	 *
+	 * @param string $handle script handle.
+	 */
+	private static function add_vendor_dependency( $handle ) {
+		if ( 0 !== strpos( $handle, 'lazyblocks-control-' ) ) {
+			return;
+		}
+
+		$script = wp_scripts()->query( $handle, 'registered' );
+
+		if ( ! $script ) {
+			return;
+		}
+
+		if ( ! wp_script_is( 'lazyblocks-controls-vendor', 'registered' ) ) {
+			LazyBlocks_Assets::register_script( 'lazyblocks-controls-vendor', 'build/controls-vendor' );
+		}
+
+		if ( ! in_array( 'lazyblocks-controls-vendor', $script->deps, true ) ) {
+			$script->deps[] = 'lazyblocks-controls-vendor';
+		}
 	}
 
 	/**

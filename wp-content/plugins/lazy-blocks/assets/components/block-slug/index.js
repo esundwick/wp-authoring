@@ -9,8 +9,8 @@ import './editor.scss';
 import {
 	BaseControl,
 	Button,
-	TextControl,
 	Dropdown,
+	TextControl,
 } from '@wordpress/components';
 
 import { __ } from '@wordpress/i18n';
@@ -20,7 +20,7 @@ export default function BlockSlug(props) {
 		<BaseControl
 			id={props.label}
 			label={props.label || ''}
-			__nextHasNoMarginBottom
+			hideLabelFromVision={props.hideLabelFromVision}
 		>
 			<div className="lazyblocks-component-block-slug">
 				<Dropdown
@@ -64,10 +64,8 @@ export default function BlockSlug(props) {
 				<TextControl
 					{...{
 						...props,
-						...{ label: '' },
+						...{ label: '', 'aria-label': props.label },
 					}}
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
 				/>
 			</div>
 		</BaseControl>

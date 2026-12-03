@@ -54,7 +54,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 				return $choices;
 			}
 			if ( ! empty( $rule_value ) ) {
-				$post_title = get_the_title( $rule_value );
+				$post_title = esc_html( get_the_title( $rule_value ) );
 				$choices    = array( $rule_value => $post_title );
 			}
 			return $choices;
@@ -82,7 +82,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 				$key   = '';
 			}
 
-			if ( ! acf_verify_ajax( $nonce, $key ) ) {
+			if ( ! acf_verify_ajax( $nonce, $key, ! $conditional_logic, 'page_link' ) ) {
 				die();
 			}
 
@@ -106,7 +106,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 
 			// paged
 			$args['posts_per_page'] = 20;
-			$args['paged']          = $options['paged'];
+			$args['paged']          = (int) $options['paged'];
 
 			// search
 			if ( $options['s'] !== '' ) {
@@ -132,10 +132,8 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 				$args['post_type'] = acf_get_post_types();
 			}
 
-			// post status
-			if ( ! empty( $options['post_status'] ) ) {
-				$args['post_status'] = acf_get_array( $options['post_status'] );
-			} elseif ( ! empty( $field['post_status'] ) ) {
+			// Post status - use field config only, don't accept from user input.
+			if ( ! empty( $field['post_status'] ) ) {
 				$args['post_status'] = acf_get_array( $field['post_status'] );
 			}
 
@@ -159,8 +157,12 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			}
 
 			if ( ! empty( $options['include'] ) ) {
-				$args['include'] = $options['include'];
+				$args['include'] = (int) $options['include'];
 			}
+
+			$args['perm']                 = 'readable';
+			$args['acf_field_post_types'] = acf_get_array( $field['post_type'] );
+			$args                         = acf_ensure_perm_readable_post_status( $args );
 
 			// filters
 			$args = apply_filters( 'acf/fields/page_link/query', $args, $field, $options['post_id'] );
@@ -206,7 +208,8 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			}
 
 			// get posts grouped by post type
-			$groups = acf_get_grouped_posts( $args );
+			$readable = acf_remove_unreadable_grouped_posts( acf_get_grouped_posts( $args ), $args, $field );
+			$groups   = $readable['groups'];
 
 			// loop
 			if ( ! empty( $groups ) ) {
@@ -245,6 +248,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			acf_send_ajax_results(
 				array(
 					'results' => $results,
+					'more'    => $readable['more'],
 					'limit'   => $args['posts_per_page'],
 				)
 			);
@@ -388,12 +392,15 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 		 * @return void
 		 */
 		public function render_field( $field ) {
+			// Read checks need the Page Link field, not the select it's rendered as.
+			$page_link_field = $field;
+
 			// Change Field into a select
 			$field['type']    = 'select';
 			$field['ui']      = 1;
 			$field['ajax']    = 1;
 			$field['choices'] = array();
-			$field['nonce']   = wp_create_nonce( $field['key'] );
+			$field['nonce']   = wp_create_nonce( 'acf_field_' . $this->name . '_' . $field['key'] );
 
 			// populate choices if value exists
 			if ( ! empty( $field['value'] ) ) {
@@ -411,7 +418,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 						if ( is_object( $post ) ) {
 
 							// append to choices
-							$field['choices'][ $post->ID ] = $this->get_post_title( $post, $field );
+							$field['choices'][ $post->ID ] = acf_current_user_can_read_post( $post, $page_link_field ) ? $this->get_post_title( $post, $field ) : acf_get_restricted_post_title();
 						} else {
 
 							// append to choices
@@ -485,7 +492,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			acf_render_field_setting(
 				$field,
 				array(
-					'label'        => __( 'Allow Archives URLs', 'secure-custom-fields' ),
+					'label'        => __( 'Allow Archive URLs', 'secure-custom-fields' ),
 					'instructions' => '',
 					'name'         => 'allow_archives',
 					'type'         => 'true_false',
@@ -497,7 +504,7 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 				$field,
 				array(
 					'label'        => __( 'Select Multiple', 'secure-custom-fields' ),
-					'instructions' => 'Allow content editors to select multiple values',
+					'instructions' => __( 'Allow content editors to select multiple values', 'secure-custom-fields' ),
 					'name'         => 'multiple',
 					'type'         => 'true_false',
 					'ui'           => 1,
@@ -545,6 +552,8 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			if ( $value === 'null' ) {
 				return false;
 			}
+
+			$value = acf_remove_unreadable_formatted_post_ids( $value, $post_id, $field );
 
 			// bail early if no value
 			if ( empty( $value ) ) {
@@ -610,6 +619,8 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 			} else {
 				$value = acf_maybe_idval( $value );
 			}
+
+			$value = acf_remove_disallowed_post_ids( $value, $post_id, $field );
 
 			// Return value.
 			return $value;
@@ -697,6 +708,46 @@ if ( ! class_exists( 'acf_field_page_link' ) ) :
 		 */
 		public function format_value_for_rest( $value, $post_id, array $field ) {
 			return acf_format_numerics( $value );
+		}
+
+		/**
+		 * Formats the field value for JSON-LD output.
+		 *
+		 * @since 6.8.0
+		 *
+		 * @param mixed          $value   The value of the field.
+		 * @param integer|string $post_id The ID of the post.
+		 * @param array          $field   The field array.
+		 * @return mixed
+		 */
+		public function format_value_for_jsonld( $value, $post_id, $field ) {
+			$value = acf_format_numerics( $value );
+
+			if ( ! $value ) {
+				return $value;
+			}
+
+			if ( is_array( $value ) ) {
+				return array_map(
+					function ( $post_id ) {
+						return get_permalink( $post_id );
+					},
+					$value
+				);
+			}
+
+			return get_permalink( $value );
+		}
+
+		/**
+		 * Returns an array of JSON-LD Property output types that are supported by this field type.
+		 *
+		 * @since 6.8
+		 *
+		 * @return string[]
+		 */
+		public function get_jsonld_output_types(): array {
+			return array( 'URL' );
 		}
 	}
 

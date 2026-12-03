@@ -84,6 +84,36 @@ if ( ! class_exists( 'ACF_Form_Post' ) ) :
 		}
 
 		/**
+		 * Checks if a field group is assigned to blocks.
+		 *
+		 * Block field groups should not be rendered as metaboxes because:
+		 * 1. They are managed by the block editor (blocks v3)
+		 * 2. They have their own validation system via AJAX
+		 * 3. Rendering them as metaboxes causes duplicate validation on post save
+		 *
+		 * @since   SCF 6.6.0
+		 *
+		 * @param   array $field_group The field group array.
+		 * @return  bool True if field group is for blocks, false otherwise.
+		 */
+		public function is_block_field_group( $field_group ) {
+			if ( empty( $field_group['location'] ) ) {
+				return false;
+			}
+
+			// Check each location group
+			foreach ( $field_group['location'] as $location_group ) {
+				foreach ( $location_group as $rule ) {
+					if ( isset( $rule['param'] ) && 'block' === $rule['param'] ) {
+						return true;
+					}
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 *
 		 * Adds ACF metaboxes for the given $post_type and $post.
 		 *
@@ -110,12 +140,14 @@ if ( ! class_exists( 'ACF_Form_Post' ) ) :
 			// Loop over field groups.
 			if ( $field_groups ) {
 				foreach ( $field_groups as $field_group ) {
+					// Skip block field groups - they are managed by the block editor
+					if ( $this->is_block_field_group( $field_group ) ) {
+						continue;
+					}
 
-					// vars
-					$id       = "acf-{$field_group['key']}";          // acf-group_123
-					$title    = $field_group['title'];             // Group 1
-					$context  = $field_group['position'];        // normal, side, acf_after_title
-					$priority = 'high';                         // high, core, default, low
+					$id       = esc_attr( "acf-{$field_group['key']}" );
+					$context  = esc_attr( $field_group['position'] );
+					$priority = 'high';
 
 					// Reduce priority for sidebar metaboxes for best position.
 					if ( 'side' === $context ) {
@@ -136,14 +168,22 @@ if ( ! class_exists( 'ACF_Form_Post' ) ) :
 					// Localize data
 					$postboxes[] = array(
 						'id'    => $id,
-						'key'   => $field_group['key'],
-						'style' => $field_group['style'],
-						'label' => $field_group['label_placement'],
-						'edit'  => acf_get_field_group_edit_link( $field_group['ID'] ),
+						'key'   => esc_attr( $field_group['key'] ),
+						'style' => esc_attr( $field_group['style'] ),
+						'label' => esc_attr( $field_group['label_placement'] ),
+						'edit'  => esc_url( acf_get_field_group_edit_link( $field_group['ID'] ) ),
 					);
 
 					// Add the meta box.
-					add_meta_box( $id, acf_esc_html( $title ), array( $this, 'render_meta_box' ), $post_type, $context, $priority, array( 'field_group' => $field_group ) );
+					add_meta_box(
+						$id,
+						acf_esc_html( acf_get_field_group_title( $field_group ) ),
+						array( $this, 'render_meta_box' ),
+						$post_type,
+						$context,
+						$priority,
+						array( 'field_group' => $field_group )
+					);
 				}
 
 				// Set style from first field group.
@@ -303,10 +343,29 @@ if ( ! class_exists( 'ACF_Form_Post' ) ) :
 				return;
 			}
 
+			/**
+			 * Filters whether ACF_Form_Post::save_post() should bail without
+			 * verifying the nonce or running acf_save_post(). Allows extensions
+			 * to short-circuit the save when another handler is responsible for
+			 * persisting field values for the current request.
+			 *
+			 * @since ACF 6.8.1
+			 *
+			 * @param boolean $skip    Whether to skip the save.
+			 * @param integer $post_id The post ID being saved.
+			 * @param WP_Post $post    The post being saved.
+			 */
+			if ( apply_filters( 'acf/form-post/skip_save', false, $post_id, $post ) ) {
+				return $post_id;
+			}
+
 			// Verify nonce.
 			if ( ! acf_verify_nonce( 'post' ) ) {
-				return;
+				return $post_id;
 			}
+
+			// Only accept fields rendered for this post, or from field groups located on it.
+			acf_restrict_save_input( _acf_get_post_save_args( $post, 'post' ) );
 
 			// Validate for published post (allow draft to save without validation).
 			if ( 'publish' === $post->post_status ) {

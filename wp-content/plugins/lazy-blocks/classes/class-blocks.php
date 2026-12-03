@@ -15,12 +15,33 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LazyBlocks_Blocks {
 	/**
+	 * Transient key prefix for blocks cache.
+	 *
+	 * @var string
+	 */
+	const BLOCKS_CACHE_KEY_PREFIX = 'lzb_blocks_cache_';
+
+	/**
+	 * Default block icon cache.
+	 *
+	 * @var string|null
+	 */
+	private static $default_icon = null;
+
+	/**
+	 * Cache hash for current request (includes controls and filter callbacks).
+	 *
+	 * @var string|null
+	 */
+	private static $cache_hash = null;
+
+	/**
 	 * Rules to sanitize SVG
 	 *
 	 * @var array
 	 */
 	private $kses_svg = array(
-		'svg'   => array(
+		'svg'      => array(
 			'class'           => true,
 			'aria-hidden'     => true,
 			'aria-labelledby' => true,
@@ -29,20 +50,127 @@ class LazyBlocks_Blocks {
 			'width'           => true,
 			'height'          => true,
 			'viewbox'         => true,   // <= Must be lower case!
+			'fill'            => true,
+			'stroke'          => true,
+			'stroke-width'    => true,
+			'stroke-linecap'  => true,
+			'stroke-linejoin' => true,
 		),
-		'g'     => array( 'fill' => true ),
-		'title' => array( 'title' => true ),
-		'path'  => array(
-			'd'    => true,
-			'fill' => true,
+		'g'        => array(
+			'fill'            => true,
+			'fill-rule'       => true,
+			'clip-rule'       => true,
+			'opacity'         => true,
+			'fill-opacity'    => true,
+			'stroke'          => true,
+			'stroke-width'    => true,
+			'stroke-linecap'  => true,
+			'stroke-linejoin' => true,
+			'transform'       => true,
 		),
-		'rect'  => array(
-			'fill'      => true,
-			'opacity'   => true,
-			'width'     => true,
-			'height'    => true,
-			'rx'        => true,
-			'transform' => true,
+		'title'    => array( 'title' => true ),
+		'path'     => array(
+			'd'                 => true,
+			'fill'              => true,
+			'fill-rule'         => true,
+			'clip-rule'         => true,
+			'opacity'           => true,
+			'fill-opacity'      => true,
+			'stroke'            => true,
+			'stroke-width'      => true,
+			'stroke-linecap'    => true,
+			'stroke-linejoin'   => true,
+			'stroke-miterlimit' => true,
+			'stroke-dasharray'  => true,
+			'stroke-opacity'    => true,
+		),
+		'rect'     => array(
+			'x'                 => true,
+			'y'                 => true,
+			'fill'              => true,
+			'opacity'           => true,
+			'fill-opacity'      => true,
+			'width'             => true,
+			'height'            => true,
+			'rx'                => true,
+			'ry'                => true,
+			'transform'         => true,
+			'stroke'            => true,
+			'stroke-width'      => true,
+			'stroke-linecap'    => true,
+			'stroke-linejoin'   => true,
+			'stroke-miterlimit' => true,
+			'stroke-dasharray'  => true,
+			'stroke-opacity'    => true,
+		),
+		'circle'   => array(
+			'cx'               => true,
+			'cy'               => true,
+			'r'                => true,
+			'fill'             => true,
+			'opacity'          => true,
+			'fill-opacity'     => true,
+			'stroke'           => true,
+			'stroke-width'     => true,
+			'stroke-dasharray' => true,
+			'stroke-opacity'   => true,
+			'transform'        => true,
+		),
+		'ellipse'  => array(
+			'cx'               => true,
+			'cy'               => true,
+			'rx'               => true,
+			'ry'               => true,
+			'fill'             => true,
+			'opacity'          => true,
+			'fill-opacity'     => true,
+			'stroke'           => true,
+			'stroke-width'     => true,
+			'stroke-dasharray' => true,
+			'stroke-opacity'   => true,
+			'transform'        => true,
+		),
+		'line'     => array(
+			'x1'               => true,
+			'y1'               => true,
+			'x2'               => true,
+			'y2'               => true,
+			'opacity'          => true,
+			'stroke'           => true,
+			'stroke-width'     => true,
+			'stroke-linecap'   => true,
+			'stroke-dasharray' => true,
+			'stroke-opacity'   => true,
+			'transform'        => true,
+		),
+		'polyline' => array(
+			'points'            => true,
+			'fill'              => true,
+			'opacity'           => true,
+			'fill-opacity'      => true,
+			'stroke'            => true,
+			'stroke-width'      => true,
+			'stroke-linecap'    => true,
+			'stroke-linejoin'   => true,
+			'stroke-miterlimit' => true,
+			'stroke-dasharray'  => true,
+			'stroke-opacity'    => true,
+			'transform'         => true,
+		),
+		'polygon'  => array(
+			'points'            => true,
+			'fill'              => true,
+			'fill-rule'         => true,
+			'clip-rule'         => true,
+			'opacity'           => true,
+			'fill-opacity'      => true,
+			'stroke'            => true,
+			'stroke-width'      => true,
+			'stroke-linejoin'   => true,
+			'stroke-miterlimit' => true,
+			'stroke-dasharray'  => true,
+			'stroke-opacity'    => true,
+			'transform'         => true,
 		),
 	);
 
@@ -57,9 +185,6 @@ class LazyBlocks_Blocks {
 		// It is important to have priority higher than 10 to prevent possible conflicts.
 		// https://github.com/nk-crew/lazy-blocks/issues/247 .
 		add_filter( 'allowed_block_types_all', array( $this, 'allowed_block_types_all' ), 100, 2 );
-
-		// Custom post roles.
-		add_action( 'admin_init', array( $this, 'add_role_caps' ) );
 
 		// Additional elements in blocks list table.
 		add_filter( 'display_post_states', array( $this, 'display_post_states' ), 10, 2 );
@@ -79,8 +204,30 @@ class LazyBlocks_Blocks {
 		// Disable different post statuses.
 		add_action( 'save_post', array( $this, 'normalize_lazyblocks_post_status' ), 20, 2 );
 
+		// Prevent direct meta API writes from bypassing block builder sanitization.
+		add_filter( 'add_post_metadata', array( $this, 'guard_unfiltered_block_meta' ), 10, 5 );
+		add_filter( 'update_post_metadata', array( $this, 'guard_unfiltered_block_meta' ), 10, 5 );
+
 		// Disabled the display of statuses in the list of blocks and replaced the Draft title in the submenu to Inactive.
 		add_filter( 'views_edit-lazyblocks', array( $this, 'change_activation_views_labels' ) );
+
+		// Cache invalidation hooks.
+		add_action( 'save_post_lazyblocks', array( $this, 'clear_blocks_cache' ) );
+		add_action( 'delete_post', array( $this, 'maybe_clear_blocks_cache_on_delete' ) );
+		add_action( 'wp_trash_post', array( $this, 'maybe_clear_blocks_cache_on_delete' ) );
+		add_action( 'untrash_post', array( $this, 'maybe_clear_blocks_cache_on_delete' ) );
+
+		// Plugin and theme activation/deactivation/update cache invalidation.
+		add_action( 'activated_plugin', array( $this, 'clear_blocks_cache' ) );
+		add_action( 'deactivated_plugin', array( $this, 'clear_blocks_cache' ) );
+		add_action( 'switch_theme', array( $this, 'clear_blocks_cache' ) );
+		add_action( 'upgrader_process_complete', array( $this, 'maybe_clear_blocks_cache_on_upgrade' ), 10, 2 );
+
+		// Manual cache clear action.
+		add_action( 'admin_init', array( $this, 'handle_manual_cache_clear' ) );
+
+		// Add cache clear link to admin.
+		add_filter( 'views_edit-lazyblocks', array( $this, 'add_clear_cache_link' ) );
 
 		// add gutenberg blocks assets.
 		if ( function_exists( 'register_block_type' ) ) {
@@ -253,30 +400,65 @@ class LazyBlocks_Blocks {
 	}
 
 	/**
+	 * Get the Lazy Blocks role capability matrix.
+	 *
+	 * @return array
+	 */
+	public function get_role_caps_matrix() {
+		return array(
+			'administrator' => array(
+				'edit_lazyblock',
+				'edit_lazyblocks',
+				'edit_other_lazyblocks',
+				'publish_lazyblocks',
+				'read_lazyblock',
+				'read_private_lazyblocks',
+				'delete_lazyblocks',
+				'delete_lazyblock',
+			),
+			'editor'        => array(
+				'read_lazyblock',
+				'read_private_lazyblocks',
+			),
+			'author'        => array(
+				'read_lazyblock',
+				'read_private_lazyblocks',
+			),
+			'contributor'   => array(
+				'read_lazyblock',
+				'read_private_lazyblocks',
+			),
+		);
+	}
+
+	/**
+	 * Synchronize Lazy Blocks capabilities for built-in roles.
+	 *
+	 * @return void
+	 */
+	public function sync_role_caps() {
+		foreach ( $this->get_role_caps_matrix() as $role_name => $caps ) {
+			$role = get_role( $role_name );
+
+			if ( ! $role ) {
+				continue;
+			}
+
+			foreach ( $caps as $capability ) {
+				$role->add_cap( $capability );
+			}
+		}
+	}
+
+	/**
 	 * Add Roles
+	 *
+	 * @deprecated Use sync_role_caps().
+	 *
+	 * @return void
 	 */
 	public function add_role_caps() {
-		global $wp_roles;
-
-		if ( isset( $wp_roles ) ) {
-			$wp_roles->add_cap( 'administrator', 'edit_lazyblock' );
-			$wp_roles->add_cap( 'administrator', 'edit_lazyblocks' );
-			$wp_roles->add_cap( 'administrator', 'edit_other_lazyblocks' );
-			$wp_roles->add_cap( 'administrator', 'publish_lazyblocks' );
-			$wp_roles->add_cap( 'administrator', 'read_lazyblock' );
-			$wp_roles->add_cap( 'administrator', 'read_private_lazyblocks' );
-			$wp_roles->add_cap( 'administrator', 'delete_lazyblocks' );
-			$wp_roles->add_cap( 'administrator', 'delete_lazyblock' );
-
-			$wp_roles->add_cap( 'editor', 'read_lazyblock' );
-			$wp_roles->add_cap( 'editor', 'read_private_lazyblocks' );
-
-			$wp_roles->add_cap( 'author', 'read_lazyblock' );
-			$wp_roles->add_cap( 'author', 'read_private_lazyblocks' );
-
-			$wp_roles->add_cap( 'contributor', 'read_lazyblock' );
-			$wp_roles->add_cap( 'contributor', 'read_private_lazyblocks' );
-		}
+		$this->sync_role_caps();
 	}
 
 	/**
@@ -367,6 +549,7 @@ class LazyBlocks_Blocks {
 					$this->get_admin_url(
 						array(
 							'lazyblocks_export_block' => intval( $post->ID ),
+							'lazyblocks_export_nonce' => wp_create_nonce( 'lzb-export-blocks-nonce' ),
 						)
 					),
 					sprintf(
@@ -567,6 +750,11 @@ class LazyBlocks_Blocks {
 		'lazyblocks_supports_spacing'                => 'false',
 		'lazyblocks_supports_dimensions'             => 'false',
 		'lazyblocks_supports_shadow'                 => 'false',
+		'lazyblocks_supports_border'                 => 'false',
+		'lazyblocks_supports_background'             => 'false',
+		'lazyblocks_supports_filter'                 => 'false',
+		'lazyblocks_supports_position'               => 'false',
+		'lazyblocks_supports_interactivity'          => 'false',
 		'lazyblocks_supports_layout'                 => 'false',
 		'lazyblocks_supports_align'                  => array( 'wide', 'full' ),
 		'lazyblocks_supports_anchor'                 => 'false',
@@ -705,6 +893,47 @@ class LazyBlocks_Blocks {
 	}
 
 	/**
+	 * Prevent unsafe block code fields from being written outside save_meta_boxes().
+	 *
+	 * WordPress XML-RPC and custom fields can write post meta directly, bypassing
+	 * the block builder REST endpoint where these fields are normally checked.
+	 *
+	 * @param null|bool $check      Whether to short-circuit the metadata update.
+	 * @param int       $object_id  Post ID.
+	 * @param string    $meta_key   Meta key.
+	 * @param mixed     $_meta_value Metadata value to store.
+	 * @param mixed     $_meta_arg   Unique flag for add_post_metadata or previous value for update_post_metadata.
+	 *
+	 * @return null|bool
+	 */
+	public function guard_unfiltered_block_meta( $check, $object_id, $meta_key, $_meta_value, $_meta_arg ) {
+		unset( $_meta_value, $_meta_arg );
+
+		$unsafe_meta_keys = apply_filters(
+			'lzb/unfiltered_block_meta_keys',
+			array(
+				'lazyblocks_code_editor_html',
+				'lazyblocks_code_frontend_html',
+				'lazyblocks_script_view',
+			)
+		);
+
+		if ( ! in_array( $meta_key, $unsafe_meta_keys, true ) ) {
+			return $check;
+		}
+
+		if ( 'lazyblocks' !== get_post_type( $object_id ) ) {
+			return $check;
+		}
+
+		if ( ! $this->is_allowed_unfiltered_html() ) {
+			return false;
+		}
+
+		return $check;
+	}
+
+	/**
 	 * Save Format metabox
 	 *
 	 * @param int   $post_id The post ID.
@@ -731,6 +960,17 @@ class LazyBlocks_Blocks {
 					'lazyblocks_style_block' === $meta ||
 					'lazyblocks_script_view' === $meta
 				) {
+					// Disallow unfiltered code fields for users without unfiltered_html capability.
+					if (
+						(
+							'lazyblocks_code_editor_html' === $meta ||
+							'lazyblocks_code_frontend_html' === $meta ||
+							'lazyblocks_script_view' === $meta
+						) &&
+						! $this->is_allowed_unfiltered_html()
+					) {
+						continue;
+					}
 					$new_meta_value = wp_slash( $data[ $meta ] );
 				} else {
 					$new_meta_value = wp_slash( $data[ $meta ] );
@@ -748,7 +988,7 @@ class LazyBlocks_Blocks {
 
 				// generate slug from title.
 				if ( ! $new_meta_value ) {
-					$new_meta_value = get_the_title();
+					$new_meta_value = get_the_title( $post_id );
 					$new_meta_value = $this->sanitize_slug( $new_meta_value );
 				}
 
@@ -819,6 +1059,20 @@ class LazyBlocks_Blocks {
 	private $user_blocks = null;
 
 	/**
+	 * Prepared blocks list cache for the current request.
+	 *
+	 * @var array
+	 */
+	private $blocks_result_cache = array();
+
+	/**
+	 * Bumped every time $blocks_result_cache is cleared.
+	 *
+	 * @var int
+	 */
+	private $blocks_result_cache_generation = 0;
+
+	/**
 	 * Add block.
 	 *
 	 * @param array $data - block data.
@@ -829,6 +1083,7 @@ class LazyBlocks_Blocks {
 		}
 
 		$this->user_blocks[] = apply_filters( 'lzb/add_user_block', $data );
+		$this->clear_blocks_result_cache();
 	}
 
 	/**
@@ -841,6 +1096,7 @@ class LazyBlocks_Blocks {
 			foreach ( $this->user_blocks as $k => $val ) {
 				if ( isset( $val['slug'] ) && $val['slug'] === $block_slug ) {
 					unset( $this->user_blocks[ $k ] );
+					$this->clear_blocks_result_cache();
 				}
 			}
 		}
@@ -889,9 +1145,13 @@ class LazyBlocks_Blocks {
 	public function prepare_block_icon( $icon ) {
 		// add default icon.
 		if ( ! $icon ) {
-			// phpcs:ignore
-			$icon = file_get_contents( lazyblocks()->plugin_path() . 'assets/svg/icon-lazyblocks.svg' );
-			$icon = str_replace( 'fill="white"', 'fill="currentColor"', $icon );
+			// Use cached default icon to avoid repeated file reads.
+			if ( null === self::$default_icon ) {
+				// phpcs:ignore
+				self::$default_icon = file_get_contents( lazyblocks()->plugin_path() . 'assets/svg/icon-lazyblocks.svg' );
+				self::$default_icon = str_replace( 'fill="white"', 'fill="currentColor"', self::$default_icon );
+			}
+			$icon = self::$default_icon;
 		}
 
 		if ( $icon && strpos( $icon, 'dashicons' ) === 0 ) {
@@ -961,6 +1221,11 @@ class LazyBlocks_Blocks {
 			'shadow'          => $get_meta_value( 'lazyblocks_supports_shadow' ),
 			'spacing'         => $get_meta_value( 'lazyblocks_supports_spacing' ),
 			'dimensions'      => $get_meta_value( 'lazyblocks_supports_dimensions' ),
+			'border'          => $get_meta_value( 'lazyblocks_supports_border' ),
+			'background'      => $get_meta_value( 'lazyblocks_supports_background' ),
+			'filter'          => $get_meta_value( 'lazyblocks_supports_filter' ),
+			'position'        => $get_meta_value( 'lazyblocks_supports_position' ),
+			'interactivity'   => $get_meta_value( 'lazyblocks_supports_interactivity' ),
 			'typography'      => ( function () use ( $get_meta_value ) {
 				$typography = $get_meta_value( 'lazyblocks_supports_typography' );
 
@@ -997,6 +1262,9 @@ class LazyBlocks_Blocks {
 				'attributes' => $get_meta_value( 'lazyblocks_supports_ghostkit_attributes' ) || false,
 			),
 		);
+
+		// Core reads border support only from this experimental key. `border` stays for export/import round trips.
+		$supports['__experimentalBorder'] = $supports['border'];
 
 		return apply_filters(
 			'lzb/block_data',
@@ -1038,6 +1306,11 @@ class LazyBlocks_Blocks {
 	/**
 	 * Get all blocks array.
 	 *
+	 * The `lzb/get_blocks` filter, and the sanitize filters its callback applies, run once per
+	 * request for each ($db_only, $keep_duplicates) pair; the filtered list is what later
+	 * calls return, whether callbacks were added or removed since. add_block(), remove_block(),
+	 * $no_cache and clear_blocks_cache() make the filter run again.
+	 *
 	 * @param bool $db_only - get blocks from database only.
 	 * @param bool $no_cache - get blocks without cache.
 	 * @param bool $keep_duplicates - get blocks with same slugs.
@@ -1045,26 +1318,56 @@ class LazyBlocks_Blocks {
 	 * @return array|null
 	 */
 	public function get_blocks( $db_only = false, $no_cache = false, $keep_duplicates = false ) {
+		if ( $no_cache ) {
+			$this->clear_blocks_result_cache();
+		}
+
+		$result_cache_key = $this->get_blocks_result_cache_key( $db_only, $keep_duplicates );
+
+		if ( ! $no_cache && isset( $this->blocks_result_cache[ $result_cache_key ] ) ) {
+			return $this->blocks_result_cache[ $result_cache_key ];
+		}
+
 		// fetch blocks.
 		if ( null === $this->blocks || $no_cache ) {
-			$this->blocks = array();
+			// Try to get blocks from transient cache first.
+			if ( ! $no_cache ) {
+				$cached_blocks = get_transient( $this->get_cache_key() );
 
-			// get all lazyblocks post types.
-			// Don't use WP_Query on the admin side https://core.trac.wordpress.org/ticket/18408 .
-			$all_blocks = get_posts(
-				array(
-					'post_type'      => 'lazyblocks',
-					// phpcs:ignore
-					'posts_per_page' => -1,
-					'showposts'      => -1,
-					'paged'          => -1,
-				)
-			);
+				if ( false !== $cached_blocks && is_array( $cached_blocks ) ) {
+					$this->blocks = $cached_blocks;
+				}
+			}
 
-			$all_controls = lazyblocks()->controls()->get_controls();
+			// If no cache or cache miss, fetch from database.
+			if ( null === $this->blocks || empty( $this->blocks ) || $no_cache ) {
+				$this->blocks = array();
 
-			foreach ( $all_blocks as $block ) {
-				$this->blocks[] = $this->marshal_block_data_with_controls( $block->ID, $block->post_title, null, $all_controls );
+				// get all lazyblocks post types.
+				// Don't use WP_Query on the admin side https://core.trac.wordpress.org/ticket/18408 .
+				$all_blocks = get_posts(
+					array(
+						'post_type'      => 'lazyblocks',
+						// phpcs:ignore
+						'posts_per_page' => -1,
+						'showposts'      => -1,
+						'paged'          => -1,
+					)
+				);
+
+				$all_controls = lazyblocks()->controls()->get_controls();
+
+				foreach ( $all_blocks as $block ) {
+					$this->blocks[] = $this->marshal_block_data_with_controls( $block->ID, $block->post_title, null, $all_controls );
+				}
+
+				// Cache the DB blocks.
+				// Default expiration is 1 day (86400 seconds).
+				$cache_expiration = apply_filters( 'lzb/cache_expiration', DAY_IN_SECONDS );
+
+				if ( $cache_expiration > 0 && ! $no_cache ) {
+					set_transient( $this->get_cache_key(), $this->blocks, $cache_expiration );
+				}
 			}
 		}
 
@@ -1095,10 +1398,40 @@ class LazyBlocks_Blocks {
 				}
 			}
 
-			return apply_filters( 'lzb/get_blocks', $unique_result );
+			$result = $unique_result;
 		}
 
-		return apply_filters( 'lzb/get_blocks', $result );
+		$generation = $this->blocks_result_cache_generation;
+
+		$result = apply_filters( 'lzb/get_blocks', $result );
+
+		// A callback that adds or removes blocks clears the cache, and what it stored after
+		// that is fresher than this list.
+		if ( ! $no_cache && $generation === $this->blocks_result_cache_generation ) {
+			$this->blocks_result_cache[ $result_cache_key ] = $result;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Get the request cache key for prepared get_blocks() results.
+	 *
+	 * @param bool $db_only - get blocks from database only.
+	 * @param bool $keep_duplicates - get blocks with same slugs.
+	 *
+	 * @return string
+	 */
+	private function get_blocks_result_cache_key( $db_only, $keep_duplicates ) {
+		return ( $db_only ? 'db' : 'all' ) . ':' . ( $keep_duplicates ? 'duplicates' : 'unique' );
+	}
+
+	/**
+	 * Clear prepared blocks list cache for the current request.
+	 */
+	private function clear_blocks_result_cache() {
+		$this->blocks_result_cache = array();
+		++$this->blocks_result_cache_generation;
 	}
 
 	/**
@@ -1153,6 +1486,167 @@ class LazyBlocks_Blocks {
 		}
 
 		return $custom_categories;
+	}
+
+	/**
+	 * Get the cache key for blocks.
+	 *
+	 * The key includes a hash of registered control types and filter callbacks
+	 * to automatically invalidate cache when controls or filters change
+	 * (e.g., plugin activation/deactivation, Pro version toggle).
+	 *
+	 * @return string
+	 */
+	private function get_cache_key() {
+		if ( null === self::$cache_hash ) {
+			global $wp_filter;
+
+			$all_controls = lazyblocks()->controls()->get_controls();
+
+			// Count filter callbacks for block-related filters.
+			// This ensures cache invalidates when Pro or third-party plugins add/remove filters.
+			$block_data_count     = isset( $wp_filter['lzb/block_data'] ) ? count( $wp_filter['lzb/block_data']->callbacks ) : 0;
+			$block_defaults_count = isset( $wp_filter['lzb/block_defaults'] ) ? count( $wp_filter['lzb/block_defaults']->callbacks ) : 0;
+
+			$hash_data = array(
+				'controls'               => array_keys( $all_controls ),
+				'block_data_filters'     => $block_data_count,
+				'block_defaults_filters' => $block_defaults_count,
+			);
+
+			self::$cache_hash = md5( wp_json_encode( $hash_data ) );
+		}
+
+		return self::BLOCKS_CACHE_KEY_PREFIX . self::$cache_hash;
+	}
+
+	/**
+	 * Clear blocks cache.
+	 *
+	 * This method can be called programmatically to clear the blocks cache.
+	 * It's automatically triggered when blocks are created, updated, deleted, trashed, or restored.
+	 */
+	public function clear_blocks_cache() {
+		global $wpdb;
+
+		// Delete all transients with the blocks cache prefix.
+		// This prevents orphaned transients when the cache key changes
+		// (e.g., controls or filters change between requests).
+		$transient_prefix = '_transient_' . self::BLOCKS_CACHE_KEY_PREFIX;
+		$like             = $wpdb->esc_like( $transient_prefix ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$results = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+				$like
+			)
+		);
+
+		if ( ! empty( $results ) ) {
+			foreach ( $results as $option_name ) {
+				// Extract the transient key from the option name.
+				$transient_key = substr( $option_name, strlen( '_transient_' ) );
+				delete_transient( $transient_key );
+			}
+		}
+
+		// Also reset in-memory cache.
+		$this->blocks = null;
+		$this->clear_blocks_result_cache();
+
+		// Reset cache hash.
+		self::$cache_hash = null;
+
+		/**
+		 * Fires after the blocks cache has been cleared.
+		 *
+		 * @since 4.2.0
+		 */
+		do_action( 'lzb/cache_cleared' );
+	}
+
+	/**
+	 * Clear blocks cache on post delete/trash/untrash if it's a lazyblocks post type.
+	 *
+	 * @param int $post_id - Post ID.
+	 */
+	public function maybe_clear_blocks_cache_on_delete( $post_id ) {
+		if ( 'lazyblocks' === get_post_type( $post_id ) ) {
+			$this->clear_blocks_cache();
+		}
+	}
+
+	/**
+	 * Clear blocks cache on plugin or theme updates.
+	 *
+	 * @param WP_Upgrader $upgrader - WP_Upgrader instance.
+	 * @param array       $hook_extra - Array of bulk item update data.
+	 */
+	public function maybe_clear_blocks_cache_on_upgrade( $upgrader, $hook_extra ) {
+		// Only clear cache for plugin or theme updates.
+		if ( isset( $hook_extra['type'] ) && in_array( $hook_extra['type'], array( 'plugin', 'theme' ), true ) ) {
+			$this->clear_blocks_cache();
+		}
+	}
+
+	/**
+	 * Handle manual cache clear action from admin.
+	 */
+	public function handle_manual_cache_clear() {
+		if (
+			isset( $_GET['lzb_clear_cache'] ) &&
+			isset( $_GET['_wpnonce'] ) &&
+			wp_verify_nonce( wp_unslash( $_GET['_wpnonce'] ), 'lzb_clear_cache' ) &&
+			current_user_can( 'manage_options' )
+		) {
+			$this->clear_blocks_cache();
+
+			// Redirect to remove the query args.
+			wp_safe_redirect(
+				add_query_arg(
+					array( 'lzb_cache_cleared' => '1' ),
+					remove_query_arg( array( 'lzb_clear_cache', '_wpnonce' ) )
+				)
+			);
+			exit;
+		}
+
+		// Show admin notice after cache clear.
+		if ( isset( $_GET['lzb_cache_cleared'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['lzb_cache_cleared'] ) ) ) {
+			add_action( 'admin_notices', array( $this, 'cache_cleared_notice' ) );
+		}
+	}
+
+	/**
+	 * Display admin notice after cache has been cleared.
+	 */
+	public function cache_cleared_notice() {
+		?>
+		<div class="notice notice-success is-dismissible">
+			<p><?php esc_html_e( 'Lazy Blocks cache has been cleared.', 'lazy-blocks' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Add clear cache link to the views on the blocks list page.
+	 *
+	 * @param array $views - List of views.
+	 * @return array
+	 */
+	public function add_clear_cache_link( $views ) {
+		$clear_cache_url = wp_nonce_url(
+			add_query_arg( 'lzb_clear_cache', '1' ),
+			'lzb_clear_cache'
+		);
+
+		$views['clear_cache'] = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( $clear_cache_url ),
+			esc_html__( 'Clear Cache', 'lazy-blocks' )
+		);
+
+		return $views;
 	}
 
 	/**
@@ -1252,6 +1746,19 @@ class LazyBlocks_Blocks {
 	public function register_block() {
 		$blocks = $this->get_blocks();
 
+		// Filter out blocks with invalid slugs (e.g., Auto Draft blocks with empty slug).
+		$blocks = array_values(
+			array_filter(
+				$blocks,
+				function ( $block ) {
+					$name_after_slug = explode( '/', $block['slug'] );
+					$name_after_slug = isset( $name_after_slug[1] ) ? $name_after_slug[1] : '';
+
+					return $block['slug'] && $name_after_slug;
+				}
+			)
+		);
+
 		LazyBlocks_Assets::register_style( 'lazyblocks-editor', 'build/editor' );
 		wp_style_add_data( 'lazyblocks-editor', 'rtl', 'replace' );
 
@@ -1263,9 +1770,8 @@ class LazyBlocks_Blocks {
 			'lazyblocks-editor',
 			'lazyblocksGutenberg',
 			array(
-				'blocks'             => $blocks,
+				'blocks'             => apply_filters( 'lzb/register_blocks', $blocks ),
 				'controls'           => lazyblocks()->controls()->get_controls(),
-				'icons'              => lazyblocks()->icons()->get_all(),
 				'allowed_mime_types' => get_allowed_mime_types(),
 			)
 		);
@@ -1402,11 +1908,12 @@ class LazyBlocks_Blocks {
 	 *
 	 * @param string $code - user code string.
 	 * @param array  $attributes - block attributes.
+	 * @param array  $context - block context.
 	 *
 	 * @return string
 	 */
 	// phpcs:disable
-	public function php_eval( $code, $attributes ) {
+	public function php_eval( $code, $attributes, $context ) {
 		ob_start();
 
 		eval( '?>' . $code );
@@ -1436,13 +1943,21 @@ class LazyBlocks_Blocks {
 				'api_version'     => 3,
 				'attributes'      => $attributes,
 				'supports'        => $block['supports'],
-				'render_callback' => function ( $render_attributes, $render_content = null ) {
+				'render_callback' => function ( $render_attributes, $render_content = null, $block_instance = null ) {
 					// Usually this context is used to properly preload content in the Pro plugin.
-					$render_context = is_admin() ? 'editor' : 'frontend';
+					$render_location = is_admin() ? 'editor' : 'frontend';
 
-					// We should run our function in this way because Gutenberg
-					// has a 3rd parameter in the `render_callback` which conflicts with ours.
-					return $this->render_callback( $render_attributes, $render_content, $render_context );
+					// Pass only the keys the block declares in `uses_context`: core's render_block_context
+					// filter (Query Loop, Comment Template) adds keys to every inner block regardless.
+					// Blocks without them keep getting null, as before.
+					$context = null;
+
+					if ( $block_instance instanceof WP_Block && ! empty( $block_instance->block_type->uses_context ) ) {
+						$context = array_intersect_key( $block_instance->context, array_flip( $block_instance->block_type->uses_context ) );
+						$context = empty( $context ) ? null : $context;
+					}
+
+					return $this->render_callback( $render_attributes, $context, $render_content, $render_location );
 				},
 				'example'         => array(),
 				'styles'          => $block['styles'],
@@ -1459,15 +1974,28 @@ class LazyBlocks_Blocks {
 			$meta_attributes = $this->prepare_block_meta_attributes( $block['controls'], '', $block );
 			foreach ( $meta_attributes as $attribute ) {
 				if ( isset( $attribute['meta'] ) && $attribute['meta'] ) {
+					$meta_args = array(
+						'single'  => true,
+						'type'    => $attribute['type'],
+						'default' => $attribute['default'],
+					);
+
+					// For array-type meta, WordPress requires show_in_rest.schema.items (since WP 5.3).
+					if ( 'array' === $attribute['type'] && isset( $attribute['items'] ) ) {
+						$meta_args['show_in_rest'] = array(
+							'schema' => array(
+								'type'  => 'array',
+								'items' => $attribute['items'],
+							),
+						);
+					} else {
+						$meta_args['show_in_rest'] = true;
+					}
+
 					register_meta(
 						'post',
 						$attribute['meta'],
-						array(
-							'show_in_rest' => true,
-							'single'       => true,
-							'type'         => $attribute['type'],
-							'default'      => $attribute['default'],
-						)
+						$meta_args
 					);
 				}
 			}
@@ -1490,13 +2018,14 @@ class LazyBlocks_Blocks {
 	 * Render block custom frontend HTML.
 	 *
 	 * @param array  $attributes - The block attributes.
+	 * @param array  $context - Data containing the block's context.
 	 * @param string $content - The block content.
-	 * @param string $context - block context [frontend, editor].
+	 * @param string $render_location - block context [frontend, editor].
 	 * @param array  $block - Data containing the block's specifications (mostly used for live block preview in the block builder).
 	 *
 	 * @return string Returns the post content with latest posts added.
 	 */
-	public function render_callback( $attributes, $content = null, $context = 'frontend', $block = null ) {
+	public function render_callback( $attributes, $context = null, $content = null, $render_location = 'frontend', $block = null ) {
 		if ( ! $block && ( ! isset( $attributes['lazyblock'] ) || ! isset( $attributes['lazyblock']['slug'] ) ) ) {
 			return null;
 		}
@@ -1504,16 +2033,27 @@ class LazyBlocks_Blocks {
 			$block = $this->get_block( $attributes['lazyblock']['slug'] );
 		}
 
-		$context = 'editor' === $context ? 'editor' : 'frontend';
-		$result  = null;
+		$render_location = 'editor' === $render_location ? 'editor' : 'frontend';
+		$result          = null;
 
 		if ( isset( $block['controls'] ) && ! empty( $block['controls'] ) ) {
 			foreach ( $block['controls'] as $control ) {
 				if ( ! isset( $control['child_of'] ) || ! $control['child_of'] ) {
 					$control_val = $attributes[ $control['name'] ] ?? null;
 
+					// Resolve meta control values from post meta when not provided in attributes
+					// (e.g., during frontend rendering where meta values aren't in the block comment).
+					if ( null === $control_val && isset( $control['save_in_meta'] ) && 'true' === $control['save_in_meta'] ) {
+						$meta_key     = ! empty( $control['save_in_meta_name'] ) ? $control['save_in_meta_name'] : $control['name'];
+						$current_post = get_post();
+
+						if ( $current_post ) {
+							$control_val = get_post_meta( $current_post->ID, $meta_key, true );
+						}
+					}
+
 					// apply filters for control values.
-					$control_val = lazyblocks()->controls()->filter_control_value( $control_val, $control, $block, $context );
+					$control_val = lazyblocks()->controls()->filter_control_value( $control_val, $control, $block, $render_location );
 
 					if ( null !== $control_val ) {
 						$attributes[ $control['name'] ] = $control_val;
@@ -1525,19 +2065,19 @@ class LazyBlocks_Blocks {
 		// phpcs:disable
 
 		// apply filter for block attributes.
-		$attributes = apply_filters( 'lzb/block_render/attributes', $attributes, $content, $block, $context );
-		$attributes = apply_filters( $block['slug'] . '/' . $context . '_attributes', $attributes, $content, $block );
-		$attributes = apply_filters( $block['slug'] . '/attributes', $attributes, $content, $block, $context );
+		$attributes = apply_filters( 'lzb/block_render/attributes', $attributes, $content, $block, $render_location, $context );
+		$attributes = apply_filters( $block['slug'] . '/' . $render_location . '_attributes', $attributes, $content, $block, $context );
+		$attributes = apply_filters( $block['slug'] . '/attributes', $attributes, $content, $block, $render_location, $context );
 
 		// apply filter for custom output callback.
-		$result = apply_filters( 'lzb/block_render/callback', $result, $attributes, $context );
-		$result = apply_filters( $block['slug'] . '/' . $context . '_callback', $result, $attributes );
-		$result = apply_filters( $block['slug'] . '/callback', $result, $attributes, $context );
+		$result = apply_filters( 'lzb/block_render/callback', $result, $attributes, $render_location, $context );
+		$result = apply_filters( $block['slug'] . '/' . $render_location . '_callback', $result, $attributes );
+		$result = apply_filters( $block['slug'] . '/callback', $result, $attributes, $render_location, $context );
 
 		// phpcs:enable
 
 		// Custom render name.
-		$custom_render_name = $context . '_html';
+		$custom_render_name = $render_location . '_html';
 		if ( isset( $block['code']['output_method'] ) && isset( $block['code']['single_output'] ) && $block['code']['single_output'] ) {
 			$custom_render_name = 'frontend_html';
 		}
@@ -1553,13 +2093,14 @@ class LazyBlocks_Blocks {
 				$template_path_editor = '/blocks/' . $template_slug . '/editor.php';
 				$template_path        = '/blocks/' . $template_slug . '/block.php';
 				$template_args        = array(
-					'attributes' => $attributes,
-					'block'      => $block,
-					'context'    => $context,
+					'attributes'      => $attributes,
+					'block'           => $block,
+					'render_location' => $render_location,
+					'context'         => $context,
 				);
 
 				// Editor template.
-				if ( 'editor' === $context && $this->template_exists( $template_path_editor, $template_args ) ) {
+				if ( 'editor' === $render_location && $this->template_exists( $template_path_editor, $template_args ) ) {
 					$this->include_template( $template_path_editor, $template_args );
 
 					// Frontend template.
@@ -1573,9 +2114,9 @@ class LazyBlocks_Blocks {
 
 				$result = ob_get_clean();
 				// Callback function.
-			} elseif ( isset( $code[ $context . '_callback' ] ) && ! empty( $code[ $context . '_callback' ] ) && is_callable( $code[ $context . '_callback' ] ) ) {
+			} elseif ( isset( $code[ $render_location . '_callback' ] ) && ! empty( $code[ $render_location . '_callback' ] ) && is_callable( $code[ $render_location . '_callback' ] ) ) {
 				ob_start();
-				call_user_func( $code[ $context . '_callback' ], $attributes );
+				call_user_func( $code[ $render_location . '_callback' ], $attributes );
 				$result = ob_get_clean();
 
 				// Custom code.
@@ -1584,54 +2125,79 @@ class LazyBlocks_Blocks {
 			} elseif ( isset( $code[ $custom_render_name ] ) ) {
 				// PHP output.
 				if ( isset( $code['output_method'] ) && 'php' === $code['output_method'] ) {
-					$result = $this->php_eval( $code[ $custom_render_name ], $attributes );
+					// Only check capabilities when in block builder preview context (creating/editing unsaved blocks).
+					// Saved blocks should render for all users regardless of who is viewing.
+					global $lzb_block_builder_preview;
+					if ( ! empty( $lzb_block_builder_preview ) && ! $this->is_allowed_unfiltered_html() ) {
+						return new WP_Error( 'lazy_block_cannot_execute_php', __( 'Not allowed to execute PHP code.', 'lazy-blocks' ) );
+					}
+					$result = $this->php_eval( $code[ $custom_render_name ], $attributes, $context );
 
 					// Handlebars.
 				} else {
-					$result = lazyblocks()->handlebars()->object->render( $code[ $custom_render_name ], $attributes );
+					$data   = is_array( $context ) && ! empty( $context ) ? array_merge( $attributes, $context ) : $attributes;
+					$result = lazyblocks()->handlebars()->object->render( $code[ $custom_render_name ], $data );
 				}
 			}
 		}
 
 		// If block render is empty, we should not render anything.
-		if ( 'frontend' === $context && ! $this->is_block_content_exists( $result ) ) {
+		if ( 'frontend' === $render_location && ! $this->is_block_content_exists( $result ) ) {
 			return null;
 		}
 
+		// Rendered inner blocks are swapped in after the useBlockProps parsing, so the parser only
+		// walks the template output. Inner content with its own marker keeps the old order.
+		$inner_blocks_html = array();
+
 		// Replace the <InnerBlocks /> with the block content.
-		if ( 'frontend' === $context ) {
+		if ( 'frontend' === $render_location ) {
 			// Add inner-blocks wrapper with class lazyblock-inner-blocks.
-			$allow_inner_blocks_wrapper = apply_filters( 'lzb/block_render/allow_inner_blocks_wrapper', true, $attributes );
+			$allow_inner_blocks_wrapper = apply_filters( 'lzb/block_render/allow_inner_blocks_wrapper', true, $attributes, $context );
 			// phpcs:ignore
-			$allow_inner_blocks_wrapper = apply_filters( $block['slug'] . '/allow_inner_blocks_wrapper', $allow_inner_blocks_wrapper, $attributes );
+			$allow_inner_blocks_wrapper = apply_filters( $block['slug'] . '/allow_inner_blocks_wrapper', $allow_inner_blocks_wrapper, $attributes, $context );
 
 			if ( $allow_inner_blocks_wrapper ) {
-				// Check for a class/className attribute provided in the template to become the InnerBlocks wrapper class.
-				$matches = array();
-
-				if ( preg_match( '/<InnerBlocks(?:[^<]+?)(?:class|className)=(?:["\']\W+\s*(?:\w+)\()?["\']([^\'"]+)[\'"]/', $result, $matches ) ) {
-					$class = isset( $matches[1] ) ? $matches[1] : 'lazyblock-inner-blocks';
-				} else {
-					$class = 'lazyblock-inner-blocks';
-				}
-
-				$content = '<div class="' . $class . '">' . $content . '</div>';
+				$content = '<div class="' . $this->get_inner_blocks_class( $result ) . '">' . $content . '</div>';
 			}
 
-			// Escape "$" to prevent it's replacement with preg_replace.
-			$content = str_replace( '$', '\$', $content );
+			// $content is null when the render is called without inner blocks content
+			// and the wrapper above is disabled by a filter (null is deprecated since PHP 8.1).
+			$content = (string) $content;
 
-			$result = preg_replace( '/<InnerBlocks([\S\s]*?)\/>/', $content, $result );
+			// Callbacks insert $content verbatim, a preg_replace replacement would expand "$1" and "\1" in it.
+			if ( false === stripos( $content, 'useblockprops' ) ) {
+				$inner_blocks_placeholder = 'lzb-inner-blocks-' . bin2hex( random_bytes( 6 ) ) . '-';
+				$result                   = preg_replace_callback(
+					'/<InnerBlocks([\S\s]*?)\/>/',
+					function () use ( $content, $inner_blocks_placeholder, &$inner_blocks_html ) {
+						$key = $inner_blocks_placeholder . count( $inner_blocks_html );
+
+						$inner_blocks_html[ $key ] = $content;
+
+						return $key;
+					},
+					$result
+				);
+			} else {
+				$result = preg_replace_callback(
+					'/<InnerBlocks([\S\s]*?)\/>/',
+					function () use ( $content ) {
+						return $content;
+					},
+					$result
+				);
+			}
 		}
 
 		// DEPRECATED filter to remove wrapper from block frontend code.
 		// We keep it to support legacy user code https://wordpress.org/support/topic/forcing-blocks-to-auto-have-wrappers-useblockprops/.
 		$allow_wrapper = true;
 
-		if ( 'frontend' === $context ) {
+		if ( 'frontend' === $render_location ) {
 			$allow_wrapper = apply_filters_deprecated(
 				'lzb/block_render/allow_wrapper',
-				array( $allow_wrapper, $attributes, $context ),
+				array( $allow_wrapper, $attributes, $render_location ),
 				'4.0.0',
 				'',
 				'Use `useBlockProps` attribute in your blocks to control the block wrapper - https://www.lazyblocks.com/docs/blocks-code/use-block-props/'
@@ -1639,7 +2205,7 @@ class LazyBlocks_Blocks {
 
 			// phpcs:ignore
 			$allow_wrapper = apply_filters_deprecated(
-				$block['slug'] . '/' . $context . '_allow_wrapper',
+				$block['slug'] . '/' . $render_location . '_allow_wrapper',
 				array( $allow_wrapper, $attributes ),
 				'4.0.0',
 				'',
@@ -1649,55 +2215,138 @@ class LazyBlocks_Blocks {
 			// phpcs:ignore
 			$allow_wrapper = apply_filters_deprecated(
 				$block['slug'] . '/allow_wrapper',
-				array( $allow_wrapper, $attributes, $context ),
+				array( $allow_wrapper, $attributes, $render_location ),
 				'4.0.0',
 				'',
 				'Use `useBlockProps` attribute in your blocks to control the block wrapper - https://www.lazyblocks.com/docs/blocks-code/use-block-props/'
 			);
 		}
 
-		$has_block_props = preg_match( '/<(\w+)([^>]*)\s+useBlockProps([^>]*)>/', $result );
-
 		// If user didn't add useBlockProps, add our wrapper with useBlockProps attribute to parse it later.
-		if ( $allow_wrapper && ! $has_block_props ) {
+		$is_own_wrapper = $allow_wrapper && ! $this->has_block_props_marker( $result );
+		if ( $is_own_wrapper ) {
 			$result = '<div useBlockProps>' . $result . '</div>';
 		}
 
 		// Parse any useBlockProps (whether added by user or by us) on frontend only.
-		if ( 'frontend' === $context && preg_match( '/<(\w+)([^>]*)\s+useBlockProps([^>]*)>/', $result, $matches ) ) {
-			$tag_name     = isset( $matches[1] ) ? $matches[1] : 'div';
-			$before_attrs = isset( $matches[2] ) ? $matches[2] : '';
-			$after_attrs  = isset( $matches[3] ) ? $matches[3] : '';
+		if ( 'frontend' === $render_location ) {
+			$result = $this->apply_block_props_marker( $result, $attributes, $is_own_wrapper );
+		}
 
-			// Combine all attributes.
-			$combined_attrs = $before_attrs . ' ' . $after_attrs;
+		if ( ! empty( $inner_blocks_html ) ) {
+			$result = strtr( $result, $inner_blocks_html );
+		}
 
-			// Extract attributes.
+		// add filter for block output.
+		$result = apply_filters( 'lzb/block_render/output', $result, $attributes, $render_location, $block, $context, $content );
+		// phpcs:ignore
+		$result = apply_filters( $block['slug'] . '/' . $render_location . '_output', $result, $attributes, $block, $context, $content );
+		// phpcs:ignore
+		$result = apply_filters( $block['slug'] . '/output', $result, $attributes, $render_location, $block, $context, $content );
+
+		return $result;
+	}
+
+	/**
+	 * Get the wrapper class for the inner blocks from the `class` or `className`
+	 * attribute of the <InnerBlocks /> tag in the block output.
+	 *
+	 * @param string $html - block output.
+	 *
+	 * @return string Escaped class.
+	 */
+	public function get_inner_blocks_class( $html ) {
+		$processor = new WP_HTML_Tag_Processor( (string) $html );
+
+		// Uppercase: before WP 6.7 the processor matched the tag name only against an uppercase query.
+		if ( $processor->next_tag( 'INNERBLOCKS' ) ) {
+			foreach ( $processor->get_attribute_names_with_prefix( '' ) as $name ) {
+				if ( 'class' !== $name && 'classname' !== $name ) {
+					continue;
+				}
+
+				$class = $processor->get_attribute( $name );
+
+				if ( is_string( $class ) && '' !== $class ) {
+					// A call expression like `{ fn('x') }` gives `x`, as 4.4.2 did.
+					if ( preg_match( '/^\W+\s*\w+\(["\']([^\'"]+)["\']/', $class, $matches ) ) {
+						$class = $matches[1];
+					}
+
+					return esc_attr( $class );
+				}
+			}
+		}
+
+		return 'lazyblock-inner-blocks';
+	}
+
+	/**
+	 * Check if the block output has a tag with the `useBlockProps` attribute.
+	 *
+	 * @param string $html - block output.
+	 *
+	 * @return bool
+	 */
+	public function has_block_props_marker( $html ) {
+		if ( false === stripos( (string) $html, 'useblockprops' ) ) {
+			return false;
+		}
+
+		$processor = new WP_HTML_Tag_Processor( (string) $html );
+
+		while ( $processor->next_tag() ) {
+			if ( null !== $processor->get_attribute( 'useblockprops' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Replace every tag with the `useBlockProps` attribute by the same tag with
+	 * the block wrapper attributes merged into its own attributes.
+	 *
+	 * @param string $html - block output.
+	 * @param array  $attributes - block attributes.
+	 * @param bool   $first_only - stop after the first marked tag, for the wrapper this class adds around a template without markers.
+	 *
+	 * @return string
+	 */
+	public function apply_block_props_marker( $html, $attributes, $first_only = false ) {
+		if ( false === stripos( (string) $html, 'useblockprops' ) ) {
+			return $html;
+		}
+
+		$processor = new WP_HTML_Tag_Processor( (string) $html );
+		$token     = 'lzb' . bin2hex( random_bytes( 6 ) );
+		$wrappers  = array();
+
+		while ( $processor->next_tag() ) {
+			if ( null === $processor->get_attribute( 'useblockprops' ) ) {
+				continue;
+			}
+
+			// Order is class, id, then the rest as in the source, the order 4.x printed them in.
 			$array_atts = array(
 				'class' => '',
 			);
+			$names      = $processor->get_attribute_names_with_prefix( '' );
 
-			// Extract class attribute if exists.
-			$class_matches = array();
-			if ( preg_match( '/class=["\'](.*?)["\']/', $combined_attrs, $class_matches ) ) {
-				$array_atts['class'] = $class_matches[1];
+			if ( in_array( 'id', $names, true ) ) {
+				$array_atts['id'] = '';
 			}
 
-			// Extract id attribute if exists.
-			$id_matches = array();
-			if ( preg_match( '/id=["\'](.*?)["\']/', $combined_attrs, $id_matches ) ) {
-				$array_atts['id'] = $id_matches[1];
-			}
-
-			// Extract other attributes like data-* attributes.
-			$attr_matches = array();
-			if ( preg_match_all( '/(\w+(?:-\w+)*)=["\'](.*?)["\']/', $combined_attrs, $attr_matches, PREG_SET_ORDER ) ) {
-				foreach ( $attr_matches as $attr_match ) {
-					// Skip class and id as we've already handled them.
-					if ( 'class' !== $attr_match[1] && 'id' !== $attr_match[1] ) {
-						$array_atts[ $attr_match[1] ] = $attr_match[2];
-					}
+			foreach ( $names as $name ) {
+				if ( 'useblockprops' === $name ) {
+					continue;
 				}
+
+				$value = $processor->get_attribute( $name );
+
+				// A boolean attribute (no value) is printed as name="".
+				$array_atts[ $name ] = true === $value ? '' : $value;
 			}
 
 			// Add block unique class.
@@ -1713,29 +2362,47 @@ class LazyBlocks_Blocks {
 			// Then they are removed this option and we reverted this anchor render back
 			//
 			// @link https://github.com/WordPress/gutenberg/pull/51288.
-			if ( isset( $attributes['anchor'] ) && $attributes['anchor'] ) {
+			// Check if WordPress will add the id via apply_block_supports() to avoid duplication.
+			// get_block_wrapper_attributes() merges extra_attributes with block supports, concatenating duplicate ids.
+			$wp_block_supports_attrs = array();
+			if ( class_exists( 'WP_Block_Supports' ) && ! empty( WP_Block_Supports::$block_to_render ) ) {
+				$wp_block_supports_attrs = WP_Block_Supports::get_instance()->apply_block_supports();
+			}
+
+			// Only set anchor if:
+			// 1. id is not already set from useBlockProps attributes.
+			// 2. anchor attribute exists and has a value.
+			// 3. WordPress block supports won't add it (would cause duplication).
+			if ( isset( $attributes['anchor'] ) && $attributes['anchor'] && ! isset( $array_atts['id'] ) && empty( $wp_block_supports_attrs['id'] ) ) {
 				$array_atts['id'] = esc_attr( $attributes['anchor'] );
 			}
 
-			// Get block wrapper attributes.
-			$html_atts = get_block_wrapper_attributes( $array_atts );
+			// The tag processor can edit attributes but not rewrite a whole tag, so strip
+			// the tag down to a sentinel attribute and swap the whole tag below.
+			foreach ( $names as $name ) {
+				$processor->remove_attribute( $name );
+			}
+			$processor->set_attribute( 'data-lzb-block-props', $token . '-' . count( $wrappers ) );
 
-			// Replace the original tag with useBlockProps with the new one.
-			$result = preg_replace(
-				'/<' . $tag_name . '[^>]*\s+useBlockProps[^>]*>/',
-				'<' . $tag_name . ' ' . $html_atts . '>',
-				$result
-			);
+			$wrappers[] = $array_atts;
+
+			if ( $first_only ) {
+				break;
+			}
 		}
 
-		// add filter for block output.
-		$result = apply_filters( 'lzb/block_render/output', $result, $attributes, $context, $block );
-		// phpcs:ignore
-		$result = apply_filters( $block['slug'] . '/' . $context . '_output', $result, $attributes, $block );
-		// phpcs:ignore
-		$result = apply_filters( $block['slug'] . '/output', $result, $attributes, $context, $block );
+		if ( empty( $wrappers ) ) {
+			return $html;
+		}
 
-		return $result;
+		return preg_replace_callback(
+			// Before WP 6.3 remove_attribute() leaves duplicate attributes, so skip quoted values to find the tag end.
+			'/<([^\s\/>]+)\s+data-lzb-block-props="' . preg_quote( $token, '/' ) . '-(\d+)"(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/',
+			function ( $matches ) use ( $wrappers ) {
+				return '<' . $matches[1] . ' ' . get_block_wrapper_attributes( $wrappers[ (int) $matches[2] ] ) . '>';
+			},
+			$processor->get_updated_html()
+		);
 	}
 
 	/**
@@ -1754,11 +2421,11 @@ class LazyBlocks_Blocks {
 		$template = locate_template( array( $template_name ) );
 
 		// Allow 3rd party plugin filter template file from their plugin.
-		$template = apply_filters( 'lzb/block_render/template_exists', $template, $template_name, $args['attributes'], $args['block'], $args['context'] );
+		$template = apply_filters( 'lzb/block_render/template_exists', $template, $template_name, $args['attributes'], $args['block'], $args['render_location'], $args['context'] );
 		// phpcs:ignore
-		$template = apply_filters( $args['block']['slug'] . '/' . $args['context'] . '_template_exists', $template, $template_name, $args['attributes'], $args['block'] );
+		$template = apply_filters( $args['block']['slug'] . '/' . $args['render_location'] . '_template_exists', $template, $template_name, $args['attributes'], $args['block'], $args['context'] );
 		// phpcs:ignore
-		$template = apply_filters( $args['block']['slug'] . '/template_exists', $template, $template_name, $args['attributes'], $args['block'], $args['context'] );
+		$template = apply_filters( $args['block']['slug'] . '/template_exists', $template, $template_name, $args['attributes'], $args['block'], $args['render_location'], $args['context'] );
 
 		// DEPRECATED.
 		$template = apply_filters( 'lzb/template_exists', $template, $template_name, $args );
@@ -1782,11 +2449,11 @@ class LazyBlocks_Blocks {
 		$template = locate_template( array( $template_name ) );
 
 		// Allow 3rd party plugin filter template file from their plugin.
-		$template = apply_filters( 'lzb/block_render/include_template', $template, $args['attributes'], $args['block'], $args['context'] );
+		$template = apply_filters( 'lzb/block_render/include_template', $template, $args['attributes'], $args['block'], $args['render_location'], $args['context'] );
 		// phpcs:ignore
-		$template = apply_filters( $args['block']['slug'] . '/' . $args['context'] . '_include_template', $template, $args['attributes'], $args['block'] );
+		$template = apply_filters( $args['block']['slug'] . '/' . $args['render_location'] . '_include_template', $template, $args['attributes'], $args['block'], $args['context'] );
 		// phpcs:ignore
-		$template = apply_filters( $args['block']['slug'] . '/include_template', $template, $args['attributes'], $args['block'], $args['context'] );
+		$template = apply_filters( $args['block']['slug'] . '/include_template', $template, $args['attributes'], $args['block'], $args['render_location'], $args['context'] );
 
 		// DEPRECATED.
 		$template = apply_filters( 'lzb/include_template', $template, $template_name, $args );

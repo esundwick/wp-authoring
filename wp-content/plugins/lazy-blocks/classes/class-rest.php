@@ -51,17 +51,6 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 			)
 		);
 
-		// Get Lazy Block Editor Preview.
-		register_rest_route(
-			$namespace,
-			'/block-render-code-preview/',
-			array(
-				'methods'             => WP_REST_Server::EDITABLE,
-				'callback'            => array( $this, 'get_block' ),
-				'permission_callback' => array( $this, 'get_block_permission' ),
-			)
-		);
-
 		// Get Lazy Block Data.
 		register_rest_route(
 			$namespace,
@@ -92,6 +81,17 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_post_types' ),
 				'permission_callback' => array( $this, 'get_post_types_permission' ),
+			)
+		);
+
+		// Get icons for the icon picker outside the block builder.
+		register_rest_route(
+			$namespace,
+			'/get-icons/',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_icons' ),
+				'permission_callback' => array( $this, 'get_icons_permission' ),
 			)
 		);
 
@@ -169,7 +169,15 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 	 * @return WP_REST_Response|true
 	 */
 	public function update_block_data_permission( $request ) {
-		return $this->get_block_data_permission( $request );
+		$post_id = isset( $request['post_id'] ) ? intval( $request['post_id'] ) : 0;
+		$post    = 0 < $post_id ? get_post( $post_id ) : null;
+
+		// Block data is stored only on block builder posts.
+		if ( ! $post || 'lazyblocks' !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) {
+			return $this->error( 'lazy_block_data_cannot_update', esc_html__( 'Sorry, you are not allowed to update this block data.', 'lazy-blocks' ), true );
+		}
+
+		return true;
 	}
 
 	/**
@@ -186,6 +194,26 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 	}
 
 	/**
+	 * Get icons permissions.
+	 *
+	 * @return WP_REST_Response|true
+	 */
+	public function get_icons_permission() {
+		if ( current_user_can( 'edit_posts' ) ) {
+			return true;
+		}
+
+		// The picker can render in the editor of any post type, such as pages.
+		foreach ( get_post_types( array( 'show_in_rest' => true ), 'objects' ) as $post_type ) {
+			if ( current_user_can( $post_type->cap->edit_posts ) ) {
+				return true;
+			}
+		}
+
+		return $this->error( 'lazy_block_icons_cannot_read', esc_html__( 'Sorry, you are not allowed to read icons as this user.', 'lazy-blocks' ), true );
+	}
+
+	/**
 	 * Get block builder preview permissions.
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -193,7 +221,21 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 	 * @return WP_REST_Response|true
 	 */
 	public function block_builder_preview_permission( $request ) {
-		return $this->get_block_data_permission( $request );
+		if ( ! current_user_can( 'edit_lazyblocks' ) ) {
+			return $this->error( 'lazy_block_cannot_preview', esc_html__( 'Sorry, you are not allowed to preview blocks in the block builder.', 'lazy-blocks' ), true );
+		}
+
+		// Check if the block uses PHP output method and requires unfiltered_html capability.
+		$block = $request->get_param( 'block' );
+		if (
+			isset( $block['code_output_method'] ) &&
+			'php' === $block['code_output_method'] &&
+			! current_user_can( 'unfiltered_html' )
+		) {
+			return $this->error( 'lazy_block_cannot_execute_php', esc_html__( 'Not allowed to execute PHP code.', 'lazy-blocks' ), true );
+		}
+
+		return true;
 	}
 
 	/**
@@ -210,17 +252,19 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 		global $post;
 
 		$post_id          = $request->get_param( 'post_id' ) ? intval( $request->get_param( 'post_id' ) ) : 0;
-		$block_context    = $request->get_param( 'context' );
+		$render_location  = $request->get_param( 'render_location' );
 		$block_name       = $request->get_param( 'name' );
 		$block_attributes = $request->get_param( 'attributes' );
+		$context          = $request->get_param( 'context' );
 
 		// add global data to fix meta data output in preview.
 		global $lzb_preview_block_data;
 		$lzb_preview_block_data = array(
 			'post_id'          => $post_id,
-			'block_context'    => $block_context,
+			'render_location'  => $render_location,
 			'block_name'       => $block_name,
 			'block_attributes' => $block_attributes,
+			'context'          => $context,
 		);
 
 		if ( 0 < $post_id ) {
@@ -236,7 +280,7 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 			return $this->error( 'lazy_block_invalid', esc_html__( 'Invalid block.', 'lazy-blocks' ) );
 		}
 
-		$block_result = lazyblocks()->blocks()->render_callback( $block_attributes, null, $block_context, $block );
+		$block_result = lazyblocks()->blocks()->render_callback( $block_attributes, $context, null, $render_location, $block );
 
 		if ( isset( $block_result ) && null !== $block_result ) {
 			return $this->success( $block_result );
@@ -266,6 +310,9 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 			}
 
 			lazyblocks()->blocks()->save_meta_boxes( $post_id, $meta );
+
+			// Clear blocks cache after updating block data.
+			lazyblocks()->blocks()->clear_blocks_cache();
 		}
 
 		return $this->success( $meta );
@@ -312,6 +359,15 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 		$result = get_post_types( $args, $output, $operator );
 
 		return $this->success( $result );
+	}
+
+	/**
+	 * Get icons list.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_icons() {
+		return $this->success( lazyblocks()->icons()->get_all() );
 	}
 
 	/**
@@ -368,9 +424,15 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 		}
 
 		try {
-			$block_result = lazyblocks()->blocks()->render_callback( $attributes, null, $context, $block_data );
+			$block_result = lazyblocks()->blocks()->render_callback( $attributes, null, null, $context, $block_data );
 		} catch ( Throwable $e ) {
-			return $this->error( 'lazy_block_render_failed', $e->getMessage() . PHP_EOL . PHP_EOL . $e->getTraceAsString() );
+			$message = $e->getMessage();
+
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				$message .= PHP_EOL . PHP_EOL . $e->getTraceAsString();
+			}
+
+			return $this->error( 'lazy_block_render_failed', $message );
 		}
 
 		if ( isset( $block_result ) && null !== $block_result ) {
@@ -407,7 +469,7 @@ class LazyBlocks_Rest extends WP_REST_Controller {
 	 */
 	public function error( $code, $response, $true_error = false ) {
 		if ( $true_error ) {
-			return new WP_Error( $code, $response, array( 'status' => 401 ) );
+			return new WP_Error( $code, $response, array( 'status' => rest_authorization_required_code() ) );
 		}
 
 		return new WP_REST_Response(

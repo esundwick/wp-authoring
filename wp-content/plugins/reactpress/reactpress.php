@@ -16,7 +16,10 @@
  * Plugin Name:       ReactPress
  * Plugin URI:        https://rockiger.com/en/reactpress
  * Description:       Easily create, build and deploy React apps into your existing WordPress sites.
- * Version:           3.4.0
+ * Version:           3.4.2
+ * Requires at least: 5.9
+ * Requires PHP:      8.0
+ * Tested up to:      7.1
  * Author:            Rockiger
  * Author URI:        https://rockiger.com/en/reactpress
  * License:           GPL-2.0+
@@ -50,7 +53,7 @@ use ReactPress\Includes\Deactivator;
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define("REPR_VERSION", "3.4.0");
+define("REPR_VERSION", "3.4.2");
 define("REPR_IS_WINDOWS", PHP_OS_FAMILY === "Windows");
 
 define(
@@ -77,8 +80,7 @@ define("REPR_APPS_URL", content_url() . "/reactpress/apps");
  * The code that runs during plugin activation.
  * This action is documented in includes/class-reactpress-activator.php
  */
-function activate_reactpress(): void
-{
+function repr_activate(): void {
     Activator::activate();
 }
 
@@ -86,13 +88,12 @@ function activate_reactpress(): void
  * The code that runs during plugin deactivation.
  * This action is documented in includes/class-reactpress-deactivator.php
  */
-function deactivate_reactpress(): void
-{
+function repr_deactivate(): void {
     Deactivator::deactivate(); // @phpstan-ignore staticMethod.resultUnused
 }
 
-register_activation_hook(__FILE__, "activate_reactpress");
-register_deactivation_hook(__FILE__, "deactivate_reactpress");
+register_activation_hook(__FILE__, "repr_activate");
+register_deactivation_hook(__FILE__, "repr_deactivate");
 
 /**
  * Begins execution of the plugin.
@@ -103,28 +104,11 @@ register_deactivation_hook(__FILE__, "deactivate_reactpress");
  *
  * @since    1.0.0
  */
-function run_reactpress(): void
-{
+function repr_run(): void {
     $plugin = new Core();
     $plugin->run();
 }
-run_reactpress();
-
-/**
- * @param array<mixed> ...$data
- *
- * @return void
- */
-function repr_debug(array ...$data): void
-{
-    if (WP_DEBUG !== true) {
-        return;
-    }
-    $json = json_encode($data);
-    add_action("shutdown", function () use ($json) {
-        echo "<script>console.log({$json})</script>";
-    });
-}
+repr_run();
 
 /**
  * Write error to a log file named debug.log in wp-content.
@@ -132,13 +116,14 @@ function repr_debug(array ...$data): void
  * @param mixed $log The thing you want to log.
  * @since 1.0.0
  */
-function repr_log($log): void
-{
-    if (true === WP_DEBUG) {
-        if (is_array($log) || is_object($log)) {
-            error_log(print_r($log, true));
-        } else {
-            error_log($log);
+function repr_log($log): void {
+    if (defined('WP_DEBUG_LOG') && WP_DEBUG_LOG && true === WP_DEBUG) {
+        if ($log instanceof \Throwable) {
+            $log = $log->getMessage();
+        } elseif (!is_scalar($log)) {
+            $log = wp_json_encode($log);
         }
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Only active when WP_DEBUG and WP_DEBUG_LOG are enabled.
+        error_log((string) $log);
     }
 }

@@ -88,7 +88,6 @@ if ( ! class_exists( 'acf_admin_field_group' ) ) :
 					'Move field group to trash?'        => esc_html__( 'Move field group to trash?', 'secure-custom-fields' ),
 					'No toggle fields available'        => esc_html__( 'No toggle fields available', 'secure-custom-fields' ),
 					'Move Custom Field'                 => esc_html__( 'Move Custom Field', 'secure-custom-fields' ),
-					'Close modal'                       => esc_html__( 'Close modal', 'secure-custom-fields' ),
 					'Field moved to other group'        => esc_html__( 'Field moved to other group', 'secure-custom-fields' ),
 					'Field groups linked successfully.' => esc_html__( 'Field groups linked successfully.', 'secure-custom-fields' ),
 					'Checked'                           => esc_html__( 'Checked', 'secure-custom-fields' ),
@@ -476,6 +475,7 @@ if ( ! class_exists( 'acf_admin_field_group' ) ) :
 
 				do_action( "acf/field_group/render_field_settings_tab/{$tab}/type={$field['type']}", $field );
 				do_action( "acf/render_field_{$tab}_settings/type={$field['type']}", $field );
+				do_action( "acf/render_field_{$tab}_settings", $field );
 
 				$sections[ $tab ] = ob_get_clean();
 			}
@@ -526,8 +526,8 @@ if ( ! class_exists( 'acf_admin_field_group' ) ) :
 				$field['parent']            = $new_field_group['ID'];
 				$field['conditional_logic'] = 0;
 
-				// Update the field in the database.
-				acf_update_field( $field );
+				// Update the field in the database. Its settings come from the database, so skip sanitization.
+				acf_skip_internal_post_sanitization( 'acf_update_field', $field );
 
 				// Fire `acf/update_field_group` action hook so JSON can sync if necessary.
 				do_action( 'acf/update_field_group', $old_field_group );

@@ -2,20 +2,20 @@
  * WordPress dependencies.
  */
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { isEqual } from 'lodash';
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useState, useRef } from '@wordpress/element';
-import { doAction, applyFilters } from '@wordpress/hooks';
-import { useSelect } from '@wordpress/data';
-import { usePrevious } from '@wordpress/compose';
-import { Spinner } from '@wordpress/components';
-import apiFetch from '@wordpress/api-fetch';
 
+import apiFetch from '@wordpress/api-fetch';
+import { Spinner } from '@wordpress/components';
+import { usePrevious } from '@wordpress/compose';
+import { useSelect } from '@wordpress/data';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { applyFilters, doAction } from '@wordpress/hooks';
+import { __, sprintf } from '@wordpress/i18n';
+import { isEqual } from 'lodash';
+import PreviewErrorBoundary from '../../components/preview-error-boundary';
 /**
  * Internal dependencies.
  */
 import RenderBlockContent from './render-block-content';
-import PreviewErrorBoundary from '../../components/preview-error-boundary';
 
 /**
  * Block Editor custom PHP preview.
@@ -35,6 +35,7 @@ export default function PreviewServerCallback(props) {
 		onBeforeChange = () => {},
 		onChange = () => {},
 		withBlockProps = false,
+		context,
 	} = props;
 
 	const [response, setResponse] = useState(null);
@@ -75,9 +76,10 @@ export default function PreviewServerCallback(props) {
 			path: 'lazy-blocks/v1/block-render',
 			method: 'POST',
 			data: {
-				context: 'editor',
+				render_location: 'editor',
 				name: block,
 				post_id: postId || 0,
+				context,
 				...(attributes !== null ? { attributes } : {}),
 				...urlQueryArgs,
 			},
@@ -197,8 +199,17 @@ export default function PreviewServerCallback(props) {
 		// shows data as soon as possible
 		if (prevProps === undefined) {
 			fetchData();
-		} else if (!isEqual(prevProps.attributes, props.attributes)) {
-			debouncedFetchData();
+		} else {
+			// Check for changes in both attributes AND context
+			const attributesChanged = !isEqual(
+				prevProps.attributes,
+				props.attributes
+			);
+			const contextChanged = !isEqual(prevProps.context, props.context);
+
+			if (attributesChanged || contextChanged) {
+				debouncedFetchData();
+			}
 		}
 	});
 
@@ -246,7 +257,7 @@ export default function PreviewServerCallback(props) {
 
 	return (
 		<>
-			<PreviewErrorBoundary key={response}>{result}</PreviewErrorBoundary>
+			<PreviewErrorBoundary>{result}</PreviewErrorBoundary>
 			<link ref={blockContentWrapper} />
 		</>
 	);
