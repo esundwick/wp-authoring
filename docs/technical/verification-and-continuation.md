@@ -2,7 +2,9 @@
 
 [Handoff index](README.md)
 
-## Deterministic verification runbook
+For Internal Guides, use the [plugin verification commands](../../wp-content/plugins/internal-guides/README.md). They cover guide permissions, autosave, editor behavior, and anonymous HTTP access. The HTTP check requires the local server.
+
+## Editorial Reviewer verification
 
 Run from the repository root against the local playground, with the custom plugin/provider active and `editorial-admin` and sample draft present. Native builder tests need AI 1.5.0; `editorial-notes.php` additionally needs Editorial Notes enabled so its ability is registered. The unavailable-provider regression currently uses the registered OpenAI provider class as a test precondition; ensure `ai-provider-for-openai` is available/active for that test.
 
@@ -35,7 +37,7 @@ These are standalone scripts, not a PHPUnit/npm build pipeline. No asset build i
 
 ## Evidence and limits
 
-The implementation session reported these checks passing after the shared completion-parser fix on November 19, 2026. This documentation task inspected source; it does not relabel historical results as a new complete test run.
+The November 19, 2026 implementation session reported these checks passing after the shared completion-parser fix. The browser checks below remain open.
 
 Live synthetic checks previously succeeded:
 
@@ -67,7 +69,7 @@ The earlier in-app browser showed the sidebar and setup error state but had a bl
 - For routing work, keep free-only selection and failure-closed behavior unless the user explicitly changes that policy.
 - For upstream updates, run actual-builder fixtures before live checks; inspect hook and SDK signature changes.
 - For live checks, use a small synthetic prompt and report what was actually exercised. Do not log credentials or unpublished content.
-- When committing, inspect staged paths and include the user's requested Codex attribution. Do not include unrelated plugin updates or ignored local state.
+- Inspect staged paths before committing. Evan requested the attribution `Implemented by Codex.` for implementation commits authored by Codex.
 
 ## Remaining work and intentional limits
 

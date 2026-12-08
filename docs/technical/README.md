@@ -1,6 +1,6 @@
 # Technical handoff: WordPress editorial AI playground
 
-Last source inspection: **2026-11-19**. This is an implementation handoff for the next agent, not a production deployment guide.
+Source and Git history checked December 8, 2026 on `WP-Studio-Build`, through `be5edda`. Start with the [project instructions](../../AGENTS.md) for a short introduction to the playground.
 
 ## Start here
 
@@ -9,6 +9,7 @@ Last source inspection: **2026-11-19**. This is an implementation handoff for th
 3. Use [local operations](local-development.md) to start and diagnose the playground.
 4. Use [verification and continuation](verification-and-continuation.md) to validate changes and identify unfinished work.
 5. Consult [requirements](../editorial-reviewer-requirements.md) for user intent and [source references](references.md) for upstream documentation.
+6. For the admin guide library, read the [Internal Guides README](../../wp-content/plugins/internal-guides/README.md) for roles, Save behavior, and plugin-specific tests.
 
 ## Product intent and boundaries
 
@@ -16,18 +17,16 @@ An editor manually requests contextual advice about links and newsletter callout
 
 The separate WordPress AI plugin has its own tools and editorial interactions. Our shared adapter changes their model selection; it does **not** replace their workflows or guarantee that every upstream tool is advisory. Do not apply the custom reviewer's no-mutation contract to upstream tools that offer rewrites or other actions.
 
-## Implementation timeline and repository state
+## Landed work on WP-Studio-Build
 
-| Stage | Result |
+| Commit | What landed |
 | --- | --- |
-| Initial playground | Core upgraded from 6.8.2 to 7.1.5; separate SQLite playground; custom review sidebar, settings, REST endpoint, tests, and local scripts. |
-| OpenRouter follow-up | Scoped compatibility model for `openrouter/free`, using Connectors authentication and core AI Client transport. |
-| Editorial Notes fix | Native AI plugin notes were using a different prompt-builder path; connected that path to the adapter. |
-| Shared routing | Replaced the one-off hook with one handler for 17 known text-producing AI tools. Added JSON, vision-to-text, failure-closed, and incomplete-output coverage. |
+| `12f828c` | WordPress playground, separate SQLite database, review sidebar and REST endpoint, and the initial OpenRouter adapter. |
+| `b615fbd` | Shared free routing for 17 text tools, including native Editorial Notes, request limits, provider error handling, tests, and the technical handoff. |
+| `063363c` and `257e00e` | WordPress Studio configuration was separated from tracked code. Plugin and SQLite integration updates landed separately. |
+| `be5edda` | Internal Guides added a library in the WordPress dashboard where Editors can read guides and Administrators can create and edit them. |
 
-At this inspection, HEAD is `12f828c` on `WP-Studio-Build` (remote: `https://github.com/esundwick/wp-authoring`). That initial playground/adapter commit was previously pushed. The later Editorial Notes/shared-routing changes and this handoff are local changes, not included in that commit. Recheck Git before acting; this is a dated snapshot.
-
-There are extensive unrelated third-party plugin updates in the working tree. Do not stage all files or discard them. Stage only task-owned paths after inspecting the diff. The user previously requested that implementation commit messages identify Codex, for example `Implemented by Codex.`
+For changes since this inspection, run `git log --oneline be5edda..HEAD`. Use `git status --short --branch` for the current checkout.
 
 ## Ownership map
 
@@ -43,8 +42,9 @@ Paths below are relative to the repository root.
 | `wp-content/plugins/editorial-reviewer/assets/editor.js` | Sidebar, current unsaved snapshot, pending/error/result state. |
 | `wp-content/plugins/editorial-reviewer/assets/state.js` | Pure stale-snapshot comparison; browser/CommonJS export. |
 | `wp-content/plugins/editorial-reviewer/assets/editor.css` | Sidebar presentation. |
+| `wp-content/plugins/internal-guides/` | Guide library, role capabilities, REST controller, and block-editor Save behavior. |
 | `scripts/` | Setup, loopback server, protected router, sample draft seed. |
 | `tests/` | Backend, transport fixtures, upstream builder integration, state/router checks. |
 | `wp-config.php` | Loads optional ignored local override before base configuration. |
 
-The custom plugin declares version 0.1.2, WordPress >=7.0 and PHP >=8.2. Installed source inspected here: WordPress 7.1.5, WordPress AI 1.5.0, OpenRouter provider 1.0.0. Minimum declared support is not evidence of a full version compatibility matrix.
+The inspected checkout contains WordPress 7.1.5, WordPress AI 1.5.0, and OpenRouter provider 1.0.0. Editorial Reviewer 0.1.2 and Internal Guides 0.1.0 both declare WordPress 7.0 and PHP 8.2 as minimums. Check plugin activation in the installation you are using.
