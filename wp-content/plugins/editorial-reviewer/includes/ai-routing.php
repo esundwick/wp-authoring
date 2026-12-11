@@ -20,7 +20,7 @@ function editorial_reviewer_route_text_prompt( $builder ) {
     if ( ! $builder instanceof WP_AI_Client_Prompt_Builder ) {
         return $builder;
     }
-    require_once __DIR__ . '/openrouter-free.php';
+    require_once __DIR__ . '/openrouter-model.php';
     $model = editorial_reviewer_create_model();
     if ( is_wp_error( $model ) ) {
         // A fresh builder is essential: using_provider alone retains an explicit model.

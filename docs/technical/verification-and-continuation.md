@@ -11,13 +11,14 @@ Run from the repository root against the local playground, with the custom plugi
 ```sh
 php -d error_reporting=22527 tests/review.php
 php -d error_reporting=22527 tests/provider.php
+php -d error_reporting=22527 tests/openrouter-fallback.php
 php -d error_reporting=22527 tests/request-budget.php
 php -d error_reporting=22527 tests/editorial-notes.php
 php -d error_reporting=22527 tests/ai-routing.php
 php -d error_reporting=22527 .local/tools/wp-cli.phar --skip-plugins=ai-provider-for-openrouter eval-file tests/provider-unavailable.php
 python3 tests/router.py
 node tests/editor-state.cjs
-php -l wp-content/plugins/editorial-reviewer/includes/openrouter-free.php
+php -l wp-content/plugins/editorial-reviewer/includes/openrouter-model.php
 php -l wp-content/plugins/editorial-reviewer/includes/ai-routing.php
 ```
 
@@ -27,6 +28,7 @@ These are standalone scripts, not a PHPUnit/npm build pipeline. No asset build i
 | --- | --- |
 | `review.php` | Findings validation, size/policy limits, anonymous/other-author denial, unsupported post types, no post mutation. |
 | `provider-fixture.php` | Helper loaded by transport tests; intercepts HTTP in that CLI process, supplies fake registry auth and synthetic responses, blocks unrelated HTTP. Never load it into the running site. |
+| `openrouter-fallback.php` | Both routing modes, credential separation, default free-only behavior, one fallback within the original budget, unchanged request payload, and Connectors logo resolution. |
 | `request-budget.php` | Finite/unlimited PHP time budgets, five-second headroom, exhausted-budget rejection, bounded connect timeout, and immutable caller options. |
 | `provider.php` | Real REST/SDK path with controlled responses: endpoint/auth, free route, schema, unsaved content, normal/empty/invalid/object/incomplete/network/rate-limit/timeout outcomes, eight requests without retry, unchanged article. |
 | `editorial-notes.php` | Registered native notes ability's actual private builder supports structured output and reaches free router. |

@@ -200,6 +200,8 @@ This document consolidates the requirements worked from. The README records oper
 
 ## 12. Approved follow-up: OpenRouter free routing
 
+The following records the original free-only implementation. The current [OpenRouter routing settings](technical/openrouter-routing.md) supersede its free-only policy.
+
 The user selected an adapter because the current OpenRouter provider may not be the final implementation. Keep the bridge inside Editorial Reviewer, reuse the existing Connectors key, and avoid modifying the third-party provider plugin.
 
 - Explicitly target `openrouter/free`; do not fall back to another provider or paid model.

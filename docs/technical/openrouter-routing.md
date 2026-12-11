@@ -6,13 +6,26 @@
 
 A saved OpenRouter key and a working provider connection were insufficient for the structured-output capability checks used by our review and the native Editorial Notes tool. The free router needed suitable capability metadata and the OpenRouter JSON-schema request shape. The native notes tool also constructed its own builder, so fixing only the custom REST endpoint did not fix that tool.
 
-The solution is a scoped model object, not a rewrite of the installed provider registry. It reuses Connectors authentication and the WordPress AI Client's transport/parser. Keeping the bridge in the custom plugin was the user's chosen approach because the eventual provider implementation may change.
+Editorial Reviewer owns the scoped model and reuses the WordPress AI Client transport and parser. AI Provider for OpenRouter owns the routing settings and supplies the official OpenRouter glyph through provider metadata.
+
+## Settings and fallback
+
+Under **Settings → Connectors**, save the free-route API key in the OpenRouter card. Then follow the routing link to **Settings → OpenRouter Routing**.
+
+- **Free first** is the default and works with the existing Connectors key. It sends `openrouter/free` first. A saved paid-route key enables fallback to `openrouter/auto`.
+- **Paid first** sends `openrouter/auto` with the paid-route key first. It can fall back to `openrouter/free` with the Connectors key. Both credentials must be present.
+- Leave the paid-route password field blank to retain the saved key. To disable paid calls, select **Free first**, check **Remove the saved paid-route key**, and save.
+- OpenRouter supports multiple standard keys per account with individual credit caps. The same key can also be used in both fields. The model route determines which requests can spend credits. Auto Router charges at the serving model’s rate. See [OpenRouter key setup](https://learn.openrouter.ai/courses/first-request/create-an-api-key) and [Auto Router pricing](https://openrouter.ai/openrouter/auto).
+
+The connector keeps the routing configuration and paid key in the `openrouter_playground_routing` WordPress option. The Settings API form requires `manage_options` and a nonce. The paid key is used server-side, excluded from REST settings, and never rendered back into the form. The bundled Ink glyph comes from the [OpenRouter brand assets](https://openrouter.ai/brand/).
+
+The scoped transport attempts the other configured route once on HTTP 401, 402, 404, 408, 429, 5xx, or an SDK network failure. The fallback keeps the original prompt, history, schema and provider parameters, switches the model and Authorization header, and gets only the time remaining in the original budget. It uses the final attempt’s result or error. Policy denials (403), rejected input (400), and invalid or incomplete successful responses do not trigger a fallback.
 
 ## Model factory and capability metadata
 
-`editorial_reviewer_create_model()` in `includes/openrouter-free.php` checks the default AI Client registry for provider `openrouter` and nonnull request authentication. If missing, it returns a 503 setup error. This checks configuration presence, not credential validity or upstream availability.
+`editorial_reviewer_create_model()` in `includes/openrouter-model.php` checks the registered provider, the free-route authentication and the paid-route key when required. Missing configuration returns a 503 setup error. This checks configuration presence, not credential validity or upstream availability.
 
-It constructs `Editorial_Reviewer_OpenRouter_Free_Model`, binds dependencies via `ProviderRegistry::bindModelDependencies()`, and declares:
+It constructs `Editorial_Reviewer_OpenRouter_Model`, binds dependencies via `ProviderRegistry::bindModelDependencies()`, and declares:
 
 - Text generation and chat history.
 - System instructions and max tokens.
@@ -29,12 +42,12 @@ The subclass extends core `AbstractOpenAiCompatibleTextGenerationModel` and adap
 | Override | Behavior |
 | --- | --- |
 | `prepareResponseFormatParam()` | With schema: `type=json_schema`, wrapper containing `name=editorial_review`, `strict=true`, and the caller's schema. Without schema: `type=json_object`. Plain-text requests do not ask for JSON. |
-| `createRequest()` | Accepts only `chat/completions` with an array payload; clamps HTTP/connect timeouts to the remaining PHP execution budget with five seconds of headroom (and rejects requests with less than one second left); uses the fixed OpenRouter HTTPS endpoint; forces `model=openrouter/free`; removes `models` and `route`; replaces `provider` with `require_parameters=true`. |
+| `createRequest()` | Accepts only `chat/completions` with an array payload; clamps HTTP/connect timeouts to the remaining PHP execution budget with five seconds of headroom (and rejects requests with less than one second left); uses the fixed OpenRouter HTTPS endpoint; sets the selected primary model; removes `models` and `route`; replaces `provider` with `require_parameters=true`. |
 | `parseResponseToGenerativeAiResult()` | Calls the core parser, rejects no candidates, rejects any candidate whose finish reason is not `stop`. |
 
 Endpoint: `https://openrouter.ai/api/v1/chat/completions`.
 
-The schema wrapper name is constant even for other AI tools; the schema content remains the caller's. Core code still serializes messages, applies authentication, sends HTTP, parses provider errors, and translates responses into result DTOs.
+The schema wrapper name is constant even for other AI tools; the schema content remains the caller's. Core code still serializes messages, sends HTTP, parses provider errors, and translates responses into result DTOs. The model supplies route-specific authentication and a scoped fallback transport through getters because the prompt builder rebinds the registry defaults before generation.
 
 The completion override matters because some upstream tools call `generate_text()` and discard result metadata. Without it, a translation or rewrite could silently return output truncated at the shared 4,000-token cap. Non-stop results now fail rather than returning partial article text. Streaming and tool-calling paths are not covered by this integration.
 
@@ -72,7 +85,7 @@ This is shared routing across the installed AI plugin's known text hooks and the
 
 Image generation and speech retain their independent providers. Alt text is covered because it outputs text even when its input is an image. Image-prompt generation is covered because it outputs a textual prompt, not an image.
 
-No paid fallback or automatic retry is added. Free availability, rate limits, latency, model selection, and quality vary. Block-by-block editorial review can make many separate requests; the custom reviewer's single-request payload limit does not impose a site-wide concurrency or quota policy.
+Free availability, rate limits, latency, model selection, and quality vary. Block-by-block editorial review can make many separate requests; the custom reviewer's single-request payload limit does not impose a site-wide concurrency or quota policy.
 
 ## Extension and replacement procedure
 

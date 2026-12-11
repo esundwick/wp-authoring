@@ -67,7 +67,9 @@ class OpenRouterProvider extends AbstractApiProvider
             'OpenRouter',
             ProviderTypeEnum::cloud(),
             'https://openrouter.ai/settings/keys',
-            RequestAuthenticationMethod::apiKey()
+            RequestAuthenticationMethod::apiKey(),
+            null,
+            dirname(__DIR__, 2) . '/assets/openrouter.svg'
         );
     }
 

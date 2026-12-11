@@ -27,6 +27,7 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/src/autoload.php';
+require_once __DIR__ . '/src/routing-settings.php';
 
 /**
  * Registers the AI Provider for OpenRouter with the AI Client.

@@ -37,7 +37,8 @@ Paths below are relative to the repository root.
 | `wp-content/plugins/editorial-reviewer/editorial-reviewer.php` | Plugin bootstrap; post/page editor assets; shared AI hooks. |
 | `wp-content/plugins/editorial-reviewer/includes/review.php` | Review REST endpoint, authorization, prompt, schema, validation, errors. |
 | `wp-content/plugins/editorial-reviewer/includes/settings.php` | Starter policy and Settings API field. |
-| `wp-content/plugins/editorial-reviewer/includes/openrouter-free.php` | Scoped model subclass, request adaptation, completion checks, model factory. |
+| `wp-content/plugins/editorial-reviewer/includes/openrouter-model.php` | Scoped model subclass, request adaptation, completion checks, model factory. |
+| `wp-content/plugins/ai-provider-for-openrouter/src/routing-settings.php` | Connectors link, routing mode, and paid-route credential. |
 | `wp-content/plugins/editorial-reviewer/includes/ai-routing.php` | Explicit tool list and common prompt-builder filter. |
 | `wp-content/plugins/editorial-reviewer/assets/editor.js` | Sidebar, current unsaved snapshot, pending/error/result state. |
 | `wp-content/plugins/editorial-reviewer/assets/state.js` | Pure stale-snapshot comparison; browser/CommonJS export. |

@@ -9,7 +9,7 @@ Custom Editorial Review sidebar
   -> POST /wp-json/editorial-reviewer/v1/review
   -> authorization + snapshot validation + editorial guidance
   -> editorial_reviewer_create_model()
-  -> core WordPress AI Client -> OpenRouter free router
+  -> core WordPress AI Client -> configured OpenRouter route
   -> completion + JSON validation -> session-only findings
 
 WordPress AI plugin text tool
@@ -20,7 +20,7 @@ WordPress AI plugin text tool
   -> upstream feature handles the result in its own workflow
 ```
 
-No third-party provider or AI feature implementation was patched for routing. The custom plugin owns the compatibility boundary.
+The reviewer owns the compatibility model. The OpenRouter provider plugin supplies the settings and connector logo.
 
 ## Editor lifecycle
 
@@ -92,6 +92,6 @@ Only supplied markup is available: no execution of dynamic blocks, shortcodes, t
 
 ## Data and side effects
 
-Draft text and guidance leave the local site for OpenRouter when the editor requests review. Credentials are obtained server-side through the provider registry; they are not embedded in the sidebar. The review handler does not persist findings or write post content/status. There is no custom request logging, queue, audit trail, or analytics integration.
+Draft text and guidance leave the local site for OpenRouter when the editor requests review. Credentials are obtained server-side through the provider registry and the paid-route setting; they are not embedded in the sidebar. The review handler does not persist findings or write post content/status. There is no custom request logging, queue, audit trail, or analytics integration.
 
 The prompt's untrusted-content instruction is a model instruction, not a guarantee of injection resistance. The absence of action tools and the human-controlled review workflow bound the consequences for this custom feature.

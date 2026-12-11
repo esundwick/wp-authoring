@@ -21,7 +21,7 @@ Setup writes `wp-config-local.php` only when absent, runs core installation only
 php -d error_reporting=22527 .local/tools/wp-cli.phar plugin activate ai
 ```
 
-The custom reviewer works independently of the native AI plugin's experiment UI. Set the OpenRouter credential in Settings → Connectors. Refine the custom reviewer policy in Settings → Editorial Review. Reload the editor after code/plugin changes.
+The custom reviewer works independently of the native AI plugin's experiment UI. Set the free-route key in Settings → Connectors. Use the link to Settings → OpenRouter Routing to set a paid-route key and routing order. Refine the custom reviewer policy in Settings → Editorial Review. Reload the editor after code/plugin changes.
 
 Setup is not a complete dependency/package installer and does not reset a database. The original checkout's database drop-in and necessary plugin files must exist. On a fresh clone, inspect `wp-content/db.php` and installed plugin availability before diagnosing SQLite bootstrap failures.
 
