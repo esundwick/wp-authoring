@@ -1,60 +1,70 @@
-## First Things First
+# WordPress editorial AI playground
 
-Welcome. WordPress is a very special project to me. Every developer and contributor adds something unique to the mix, and together we create something beautiful that I am proud to be a part of. Thousands of hours have gone into WordPress, and we are dedicated to making it better every day. Thank you for making it part of your world.
+A local WordPress 7.1.5 install with a portable **Editorial Reviewer** plugin. Editors request feedback on links and newsletter callouts; feedback never edits or publishes the draft.
 
-Matt Mullenweg
+## Technical handoff
 
-## Installation: Famous 5-minute install
-1. Unzip the package in an empty directory and upload everything.
-2. Open `wp-admin/install.php` in your browser. It will take you through the process to set up a `wp-config.php` file with your database connection details.
-	1. If for some reason this does not work, do not worry. It may not work on all web hosts. Open up `wp-config-sample.php` with a text editor like WordPad or similar and fill in your database connection details.
-	2. Save the file as `wp-config.php` and upload it.
-	3. Open `wp-admin/install.php` in your browser.
-3. Once the configuration file is set up, the installer will set up the tables needed for your site. If there is an error, double check your `wp-config.php` file, and try again. If it fails again, please go to the [WordPress support forums](https://wordpress.org/support/forums/) with as much data as you can gather.
-4. **If you did not enter a password, note the password given to you.** If you did not provide a username, it will be `admin`.
-5. The installer should then send you to the [login page](wp-login.php). Sign in with the username and password you chose during the installation. If a password was generated for you, you can then click on 'Profile' to change the password.
+See [the agent handoff](docs/technical/README.md) for architecture, API contracts, shared routing, local operations, test coverage, and continuation notes.
 
-## Updating
-### Using the Automatic Updater
-1. Open `wp-admin/update-core.php` in your browser and follow the instructions.
-2. You wanted more, perhaps? That's it!
+## Start locally
 
-### Updating Manually
-1. Before you update anything, make sure you have backup copies of any files you may have modified such as `index.php`.
-2. Delete your old WordPress files, saving ones you've modified.
-3. Upload the new files.
-4. Point your browser to `/wp-admin/upgrade.php`.
+Requires PHP 8.2+ with SQLite/PDO SQLite, curl, mbstring, DOM and JSON. Tested with PHP 8.5.12. From this repository:
 
-## Migrating from other systems
-WordPress can [import from a number of systems](https://developer.wordpress.org/advanced-administration/wordpress/import/). First you need to get WordPress installed and working as described above, before using [our import tools](wp-admin/import.php).
+```sh
+sh scripts/setup-local.sh
+sh scripts/dev.sh
+```
 
-## System Requirements
-* [PHP](https://www.php.net/) version **7.2.24** or greater.
-* [MySQL](https://www.mysql.com/) version **5.5.5** or greater.
+Open http://127.0.0.1:8080/wp-admin/ and sign in as `editorial-admin` with the password chosen during setup. Existing local login details are in ignored `.local/login.txt`. Stop the foreground server with Ctrl-C. Setup is repeatable; it will not reset a database. The local runtime suppresses PHP deprecation notices from upstream dependencies, but still reports errors and warnings. Its 60-second PHP execution budget allows the full 45-second AI request timeout.
 
-### Recommendations
-* [PHP](https://www.php.net/) version **7.4** or greater.
-* [MySQL](https://www.mysql.com/) version **8.0** or greater OR [MariaDB](https://mariadb.org/) version **10.5** or greater.
-* The [mod_rewrite](https://httpd.apache.org/docs/2.2/mod/mod_rewrite.html) Apache module.
-* [HTTPS](https://wordpress.org/news/2016/12/moving-toward-ssl/) support.
-* A link to [wordpress.org](https://wordpress.org/) on your site.
+The original `wp-content/database/.ht.sqlite` is preserved. The playground uses `.local/database/playground.sqlite`; backups are in `.local/backups`. Do not run PHP's bare server without the supplied router: it blocks databases, configuration and other private paths. Local configuration is in ignored `wp-config-local.php`. This setup is for loopback development only.
 
-## Online Resources
-If you have any questions that are not addressed in this document, please take advantage of WordPress' numerous online resources:
-* [HelpHub](https://wordpress.org/documentation/) - HelpHub is the encyclopedia of all things WordPress. It is the most comprehensive source of information for WordPress available.
-* [The WordPress Blog](https://wordpress.org/news/) - This is where you'll find the latest updates and news related to WordPress. Recent WordPress news appears in your administrative dashboard by default.
-* [WordPress Planet](https://planet.wordpress.org/) - The WordPress Planet is a news aggregator that brings together posts from WordPress blogs around the web.
-* [WordPress Support Forums](https://wordpress.org/support/forums/) - If you've looked everywhere and still cannot find an answer, the support forums are very active and have a large community ready to help. To help them help you be sure to use a descriptive thread title and describe your question in as much detail as possible.
-* [WordPress IRC(Internet Relay Chat) Channel](https://make.wordpress.org/support/handbook/appendix/other-support-locations/introduction-to-irc/) - There is an online chat channel that is used for discussion among people who use WordPress and occasionally support topics. The above wiki page should point you in the right direction. ([irc.libera.chat #wordpress](https://web.libera.chat/#wordpress))
+## Try the reviewer
 
-## Final Notes
-* If you have any suggestions, ideas, or comments, or if you (gasp!) found a bug, join us in the [Support Forums](https://wordpress.org/support/forums/).
-* WordPress has a robust plugin **API** (Application Programming Interface) that makes extending the code easy. If you are a developer interested in utilizing this, see the [Plugin Developer Handbook](https://developer.wordpress.org/plugins/). You shouldn't modify any of the core code.
+1. Open **Settings → Connectors** and connect the installed **AI Provider for OpenRouter** using your API key. The reviewer is explicitly pinned to `openrouter/free`, with no paid model fallback. Keys belong in Connectors, never source control.
+2. Open the draft **How a community garden takes root** under Posts.
+3. Click the **Editorial Review** toolbar icon, then **Review draft**.
+4. Read the passage, explanation and suggested change. Apply any edits yourself; changed content marks old feedback as out of date.
+5. Refine the starter policy under **Settings → Editorial Review**.
 
-## Share the Love
-WordPress has no multi-million dollar marketing campaign or celebrity sponsors, but we do have something even better - you. If you enjoy WordPress please consider telling a friend, setting it up for someone less knowledgeable than yourself, or writing the author of a media article that overlooks us.
+The review includes current unsaved text. New drafts must be saved once. Reviews are session-only and limited to posts/pages, 100 KB of block content, a 4 KB title and 20 KB of guidance. Rendered shortcodes, dynamic blocks and template-injected callouts are outside the review. Newsletter advice is contextual editorial judgment, not measured conversion optimization.
 
-WordPress is the official continuation of b2/caf&#233;log, which came from Michel V. The work has been continued by the [WordPress developers](https://wordpress.org/about/). If you would like to support WordPress, please consider [donating](https://wordpress.org/donate/).
+If the in-app browser shows a blank visual-editor canvas, open the same local URL in your normal browser. The sidebar itself and provider-configuration error state were verified in the in-app browser; its blob-based editor iframe did not display during testing.
 
-## License
-WordPress is free software, and is released under the terms of the **GPL** (GNU General Public License) version 2 or (at your option) any later version. See [license.txt](license.txt).
+## Validation
+
+```sh
+php -d error_reporting=22527 tests/review.php
+php -d error_reporting=22527 tests/provider.php
+python3 tests/router.py
+node tests/editor-state.cjs
+php -d error_reporting=22527 .local/tools/wp-cli.phar --skip-plugins=ai-provider-for-openrouter eval-file tests/provider-unavailable.php
+```
+
+Run these only in this local playground. The provider test substitutes HTTP responses inside that CLI process and never sends a live AI request. It verifies the real WordPress AI Client/provider parsing, unsaved content, malformed/empty/error responses, no retries, and unchanged posts. The fixture is not active in the site. A live request with synthetic article text succeeded through `openrouter/free` on November 18, 2026, returning sourcing and newsletter-placement suggestions. That verifies connectivity, not consistent editorial quality across models.
+
+Core files were checked against WordPress.org's 7.1.5 checksums. SQLite integration and the provider plugins come from the official plugin directory. Existing unrelated plugins remain installed and inactive. Obsolete core files were moved to `.local/backups/obsolete-core` during the upgrade.
+
+The portable code lives in `wp-content/plugins/editorial-reviewer`. Before installing on the team's existing instance, inspect its WordPress/PHP versions, editorial roles, custom blocks and provider policy.
+
+## OpenRouter compatibility adapter
+
+`wp-content/plugins/editorial-reviewer/includes/openrouter-free.php` adapts the core WordPress AI Client for this reviewer and the explicitly integrated WordPress AI text tools. It supplies the free router's structured-output capabilities, wraps the JSON schema with `name`/`strict`/`schema`, and requires parameter-compatible routing. Authentication comes from the registered OpenRouter provider through Connectors. No third-party provider files are modified. All 17 current text-producing WordPress AI tools use this adapter through one shared handler in `includes/ai-routing.php`. This includes title/excerpt/slug/meta description, translation/resizing/summarization/classification, comment analysis/replies, editorial notes/updates, type-ahead, revision summaries, container labels, image prompts and alt text. Image generation and speech retain their own providers because the free router returns text only.
+
+If OpenRouter is disconnected or its provider plugin is inactive, the reviewer reports a setup error; it does not choose another provider or paid model. The single `editorial_reviewer_create_model()` factory is the replacement point for a future provider. Free model availability and response times vary; failures remain visible and are not automatically retried.
+
+References: [Free Router](https://openrouter.ai/docs/guides/routing/routers/free-router), [Structured Outputs](https://openrouter.ai/docs/guides/features/structured-outputs).
+
+### Editorial Notes connection fix (November 19, 2026)
+
+The message “Editorial notes generation failed” came from the AI plugin’s structured-output capability check, even though the saved OpenRouter connection worked. The compatibility hook now supplies the free adapter to Editorial Notes as well as the custom reviewer. Reload the editor before retrying. For a quick check, review one block first; a full-document review can issue many free-tier requests. Test the integration with `php -d error_reporting=22527 tests/editorial-notes.php` when the AI plugin and Editorial Notes feature are enabled.
+
+### Shared text routing
+
+The integration applies to the installed AI plugin's supported text prompt-builder hooks and our reviewer, not every arbitrary third-party AI plugin. It overrides these tools' model preferences with `openrouter/free`; their prompts and output schemas are preserved. Plain text, JSON with or without a schema, and text-plus-image input are supported. No new features are automatically enabled.
+
+New upstream tools require adding their text ability slug to `editorial_reviewer_ai_text_abilities()` after confirming their output type. Unknown tools are intentionally left alone. All routed tools share a maximum 45-second timeout (shortened when needed to finish before PHP’s execution limit) and 4,000-token output cap. Free models can still be rate-limited or unavailable. Incomplete responses are rejected centrally, including plain-text translations and rewrites; use a smaller selection when the output cap is reached.
+
+Run `php -d error_reporting=22527 tests/ai-routing.php` to check all 17 installed builders and request formats using the HTTP fixture. No live requests are made by this test.
+
+Recognized provider timeouts now return a specific timeout message (HTTP 504); rate limits return separate guidance (HTTP 429). A slow or unavailable free model can still fail within the 45-second request window. Requests are never retried automatically.
