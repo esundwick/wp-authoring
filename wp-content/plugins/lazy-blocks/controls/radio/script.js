@@ -2,15 +2,16 @@
 /**
  * WordPress dependencies.
  */
-import { __ } from '@wordpress/i18n';
-import { addFilter } from '@wordpress/hooks';
+
 import { PanelBody, RadioControl, ToggleControl } from '@wordpress/components';
+import { addFilter } from '@wordpress/hooks';
+import { __ } from '@wordpress/i18n';
 
 /**
  * Internal dependencies.
  */
 import BaseControl from '../../assets/components/base-control';
-import ComponentChoices from '../select/component-choices';
+import Choices from '../../assets/components/choices';
 import useBlockControlProps from '../../assets/hooks/use-block-control-props';
 
 /**
@@ -65,7 +66,7 @@ addFilter(
 		return (
 			<>
 				<PanelBody>
-					<ComponentChoices
+					<Choices
 						value={choices}
 						onChange={(val) => updateData({ choices: val })}
 					/>
@@ -88,7 +89,6 @@ addFilter(
 									allow_null: value ? 'true' : 'false',
 								})
 							}
-							__nextHasNoMarginBottom
 						/>
 					</BaseControl>
 				</PanelBody>

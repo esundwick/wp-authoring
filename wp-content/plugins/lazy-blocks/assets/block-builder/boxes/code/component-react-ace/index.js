@@ -19,17 +19,22 @@ import 'ace-builds/src-noconflict/snippets/text';
 import 'ace-builds/src-noconflict/snippets/html';
 import 'ace-builds/src-noconflict/snippets/handlebars';
 import 'ace-builds/src-noconflict/snippets/php';
+import ace from 'ace-builds';
 import 'ace-builds/src-noconflict/ext-emmet';
+import emmetCore from 'emmet-core';
 
-import { addCompleter } from 'ace-builds/src-noconflict/ext-language_tools';
+const emmetExt = ace.require('ace/ext/emmet');
+emmetExt.setCore(emmetCore);
+emmetExt.load = () => true;
 
+import { select } from '@wordpress/data';
+import { memo, useEffect, useRef } from '@wordpress/element';
 /**
  * WordPress dependencies.
  */
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef, memo } from '@wordpress/element';
-import { select } from '@wordpress/data';
-
+import { addCompleter } from 'ace-builds/src-noconflict/ext-language_tools';
+import { getBlockClassName } from '../../../../utils/block-slug';
 import FixCssFrame from '../fix-css-frame';
 
 /**
@@ -105,12 +110,7 @@ addCompleter({
 
 				const result = [];
 
-				const slugWithNamespace = (
-					blockData.slug.includes('/')
-						? blockData.slug
-						: `lazyblock/${blockData.slug}`
-				).replace('/', '-');
-				const blockClassName = `wp-block-${slugWithNamespace}`;
+				const blockClassName = getBlockClassName(blockData.slug);
 
 				result.push({
 					caption: `.${blockClassName}`,
@@ -130,7 +130,7 @@ addCompleter({
 			callback(null, []);
 		}
 	},
-	identifierRegexps: [new RegExp('.')],
+	identifierRegexps: [/./],
 });
 
 /**

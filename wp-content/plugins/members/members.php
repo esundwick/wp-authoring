@@ -3,12 +3,11 @@
  * Plugin Name: Members
  * Plugin URI:  https://members-plugin.com/
  * Description: A user and role management plugin that puts you in full control of your site's permissions. This plugin allows you to edit your roles and their capabilities, clone existing roles, assign multiple roles per user, block post content, or even make your site completely private.
- * Version:     3.2.18
- * Requires PHP: 7.4
+ * Version:     3.3.2
+ * Requires PHP: 8.0
  * Author:      MemberPress
  * Author URI:  https://memberpress.com
  * Text Domain: members
- * Domain Path: /lang
  *
  * The members plugin was created because the WordPress community is lacking a solid permissions
  * plugin that is both open source and works completely within the confines of the APIs in WordPress.
@@ -25,6 +24,20 @@
  * You should have received a copy of the GNU General Public License along with this program; if not,
  * write to the Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
+/**
+ * * * * * * * * * * * * * * * * * * * * * * *
+ *                                           *
+ * Reporting a Security Vulnerability        *
+ *                                           *
+ * Please disclose any security issues or    *
+ * vulnerabilities to security@caseproof.com *
+ *                                           *
+ * * * * * * * * * * * * * * * * * * * * * * *
+ */
+
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 /**
  * Singleton class for setting up the plugin.
@@ -41,7 +54,7 @@ final class Members_Plugin {
 	 * @access public
 	 * @var    string
 	 */
-	private $php_version = '5.3.0';
+	private $php_version = '8.0.0';
 
 	/**
 	 * Plugin directory path.
@@ -102,14 +115,7 @@ final class Members_Plugin {
 	private function __construct() {
 		require_once(__DIR__ . '/vendor-prefixed/autoload.php');
 
-		if (version_compare(phpversion(), '7.4', '>=') && class_exists('\Members\Caseproof\GrowthTools\App')) {
-			$config = new \Members\Caseproof\GrowthTools\Config([
-				'parentMenuSlug' => 'members',
-				'instanceId' => 'members',
-				'menuSlug' => 'members-growth-tools',
-			]);
-			new \Members\Caseproof\GrowthTools\App($config);
-		}
+		add_action( 'plugins_loaded', array( $this, 'init_growth_tools' ) );
 	}
 
 	/**
@@ -216,8 +222,21 @@ final class Members_Plugin {
 		// Load template files.
 		require_once( $this->dir . 'inc/template.php' );
 
+		// Administrator Rescue (Magic Link) – must load outside is_admin() for wp-login.php.
+		require_once( $this->dir . 'inc/class-rescue-magic-link.php' );
+
 		// Notifications (cannot be included inside is_admin() check or cron won't work)
 		require_once( $this->dir . 'admin/class-notifications.php' );
+
+		// The block editor panel saves through a REST route, which runs outside is_admin(), so load on every request.
+		require_once( $this->dir . 'admin/class-content-permissions-editor.php' );
+
+		// AI (MCP) abilities. Only does anything on WordPress 6.9+ (Abilities API), but the
+		// settings tab's REST routes load everywhere so it can say what's needed.
+		foreach ( array( 'ability', 'settings', 'confirmation', 'lockout', 'activity-log', 'connection', 'announcement', 'rest-controller', 'role-abilities', 'user-abilities', 'content-abilities', 'site-abilities', 'addon-abilities', 'registrar' ) as $file ) {
+			require_once( $this->dir . "inc/abilities/class-{$file}.php" );
+		}
+		\Members\Abilities\Registrar::boot();
 
 		// Load admin files.
 		if ( is_admin() ) {
@@ -235,16 +254,16 @@ final class Members_Plugin {
 			require_once( $this->dir . 'admin/class-user-edit.php'    );
 			require_once( $this->dir . 'admin/class-user-new.php'     );
 
-			// Edit posts.
-			require_once( $this->dir . 'admin/class-meta-box-content-permissions.php' );
-
 			// Role management.
 			require_once( $this->dir . 'admin/class-manage-roles.php'          );
 			require_once( $this->dir . 'admin/class-roles.php'                 );
 			require_once( $this->dir . 'admin/class-role-edit.php'             );
 			require_once( $this->dir . 'admin/class-role-new.php'              );
+			require_once( $this->dir . 'admin/class-role-export.php'           );
+			require_once( $this->dir . 'admin/class-role-import.php'           );
 			require_once( $this->dir . 'admin/class-meta-box-publish-role.php' );
 			require_once( $this->dir . 'admin/class-meta-box-custom-cap.php'   );
+			require_once( $this->dir . 'admin/class-meta-box-content-permissions.php' );
 
 			// Edit capabilities tabs and groups.
 			require_once( $this->dir . 'admin/class-cap-tabs.php'       );
@@ -255,9 +274,9 @@ final class Members_Plugin {
 		$addons = get_option( 'members_active_addons', array() );
 
 		if ( ! empty( $addons ) ) {
-			foreach ( $addons as $addon ) {
-				if ( file_exists( __DIR__ . "/addons/{$addon}/addon.php" ) ) {
-					include "addons/{$addon}/addon.php";
+			foreach ( array_unique( array_filter( (array) $addons, 'is_string' ) ) as $addon ) {
+				if ( $this->is_valid_addon( $addon ) ) {
+					include __DIR__ . "/addons/{$addon}/addon.php";
 				}
 			}
 		}
@@ -271,14 +290,35 @@ final class Members_Plugin {
 	 * @return void
 	 */
 	private function setup_actions() {
-		// Migrate add-ons
-		add_action( 'plugins_loaded', array( $this, 'migrate_addons' ) );
+		// Administrator Rescue (Magic Link)
+		add_action( 'plugins_loaded', array( $this, 'init_rescue_magic_link' ), 5 );
 
 		// MemberPress info in block editor
 		add_action( 'enqueue_block_editor_assets', array( $this, 'block_editor_assets' ) );
 
 		// Register activation hook.
 		register_activation_hook( __FILE__, array( $this, 'activation' ) );
+
+		// Reset roles
+		add_action( 'wp_ajax_members_reset_roles', array( $this, 'reset_roles' ) );
+	}
+
+	/**
+	 * Initialize Growth Tools.
+	 *
+	 * @since  3.2.19
+	 * @access public
+	 * @return void
+	 */
+	public function init_growth_tools() {
+		if ( class_exists( '\Members\Caseproof\GrowthTools\App' ) ) {
+			$config = new \Members\Caseproof\GrowthTools\Config( [
+				'parentMenuSlug' => 'members',
+				'instanceId'     => 'members',
+				'menuSlug'       => 'members-growth-tools',
+			] );
+			new \Members\Caseproof\GrowthTools\App( $config );
+		}
 	}
 
 	/**
@@ -364,56 +404,17 @@ final class Members_Plugin {
 	}
 
 	/**
-	 * Transition separate add-on plugins into the included add-ons
+	 * Initialize Administrator Rescue (Magic Link).
+	 * Only runs when the class was loaded (i.e. PHP version requirement met).
 	 *
+	 * @since  3.2.20
+	 * @access public
 	 * @return void
 	 */
-	public function migrate_addons() {
-
-		// Bail if we've already migrated the add-ons
-		if ( ! empty( get_option( 'members_addons_migrated' ) ) ) {
-			return;
+	public function init_rescue_magic_link() {
+		if ( class_exists( 'Members_Rescue_Magic_Link' ) ) {
+			new Members_Rescue_Magic_Link();
 		}
-
-		$addons = array();
-
-		$plugins = array(
-			'members-acf-integration' => 'plugin.php',
-			'members-admin-access' => 'members-admin-access.php',
-			'members-block-permissions' => 'plugin.php',
-			'members-category-and-tag-caps' => 'plugin.php',
-			'members-core-create-caps' => 'members-core-create-caps.php',
-			'members-edd-integration' => 'plugin.php',
-			'members-givewp-integration' => 'plugin.php',
-			'members-meta-box-integration' => 'plugin.php',
-			'members-privacy-caps' => 'members-privacy-caps.php',
-			'members-role-hierarchy' => 'members-role-hierarchy.php',
-			'members-role-levels' => 'members-role-levels.php',
-			'members-woocommerce-integration' => 'plugin.php'
-		);
-
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-
-		foreach ( $plugins as $dir => $file ) {
-			if ( is_plugin_active( "{$dir}/{$file}" ) ) {
-
-				// Deactive it
-				deactivate_plugins( "{$dir}/{$file}", true );
-
-				// Delete it
-				delete_plugins( array( "{$dir}/{$file}" ) );
-
-				// Make sure it's stored in our option for active add-ons
-				$addons[] = $dir;
-			}
-		}
-
-		if ( ! empty( $addons ) ) {
-			update_option( 'members_active_addons', $addons );
-		}
-
-		update_option( 'members_addons_migrated', true );
 	}
 
 	/**
@@ -425,37 +426,194 @@ final class Members_Plugin {
 	 */
 	public function run_addon_activator( $addon ) {
 
-		if ( file_exists( trailingslashit( __DIR__ ) . "addons/{$addon}/src/Activator.php" ) ) {
+		$file = trailingslashit( __DIR__ ) . "addons/{$addon}/src/Activator.php";
 
-			// Require the add-on file
-			include "addons/{$addon}/src/Activator.php";
+		if ( ! $this->is_valid_addon( $addon ) || ! file_exists( $file ) ) {
+			return;
+		}
 
-			// Read the file contents into memory, and determine the namespace
-			$contents = file_get_contents( trailingslashit( __DIR__ ) . "addons/{$addon}/src/Activator.php" );
-			preg_match( '/[\r\n]namespace\W(.+);[\r\n]/', $contents, $matches );
-			$namespace = $matches[1];
-			// Run the activator
-			if ( ! empty( $namespace ) ) {
-				$namespace .= '\Activator';
-				$namespace::activate();
-			}
+		// Determine the activator's namespace from the file.
+		preg_match( '/[\r\n]namespace\W(.+);[\r\n]/', (string) file_get_contents( $file ), $matches );
+
+		if ( empty( $matches[1] ) ) {
+			return;
+		}
+
+		$class = $matches[1] . '\Activator';
+
+		// Safe to call more than once in a request (Reset Roles runs it for every
+		// active add-on), so don't declare the class twice.
+		if ( ! class_exists( $class, false ) ) {
+			include_once $file;
+		}
+
+		if ( class_exists( $class, false ) ) {
+			$class::activate();
 		}
 	}
 
+	/**
+	 * Checks that an add-on name is a bundled add-on directory.
+	 *
+	 * Rejects path separators and dots so stored values cannot point outside `addons/`.
+	 *
+	 * @since  3.2.27
+	 * @access public
+	 * @param  string $addon Add-on directory name.
+	 * @return bool
+	 */
+	/**
+	 * Turns a bundled add-on on or off, running its activator when turned on. Shared by the
+	 * Add-Ons screen and the AI (MCP) abilities. The change takes effect on the next request.
+	 *
+	 * @since  3.3.0
+	 * @access public
+	 * @param  string  $addon   Add-on slug, e.g. `members-admin-access`.
+	 * @param  bool    $active  Whether it should be on.
+	 * @return true|\WP_Error
+	 */
+	public function set_addon_active( $addon, $active ) {
+
+		$active_addons = array_values( array_filter( (array) get_option( 'members_active_addons', array() ), 'is_string' ) );
+		$is_active     = in_array( $addon, $active_addons, true );
+
+		// Turning off an add-on whose folder is gone must still work.
+		if ( ! $is_active && ! $this->is_valid_addon( $addon ) ) {
+			return new \WP_Error( 'members_invalid_addon', esc_html__( 'Invalid add-on.', 'members' ) );
+		}
+
+		if ( $active && ! $is_active ) {
+			$active_addons[] = $addon;
+
+			// Run the add-on's activation hook.
+			$this->run_addon_activator( $addon );
+		} elseif ( ! $active && $is_active ) {
+			$active_addons = array_values( array_diff( $active_addons, array( $addon ) ) );
+		}
+
+		update_option( 'members_active_addons', $active_addons );
+
+		return true;
+	}
+
+	public function is_valid_addon( $addon ) {
+		return is_string( $addon )
+			&& 1 === preg_match( '/^[a-z0-9-]+$/D', $addon )
+			&& file_exists( __DIR__ . "/addons/{$addon}/addon.php" );
+	}
+
 	public function block_editor_assets() {
+		// Block-level upsell controls conflict with Content Permissions in the block editor.
+		if ( members_content_permissions_enabled() ) {
+			return;
+		}
+
 		$active_addons = get_option( 'members_active_addons', array() );
 		if ( ! in_array( 'members-block-permissions', $active_addons ) && ! members_is_memberpress_active() ) {
-			wp_enqueue_script( 'block-editor-mp-upsell', plugin_dir_url( __FILE__ ) . '/addons/members-block-permissions/public/js/upsell.js' , array(
+			$upsell_dir = 'js/build/block-permissions/'; // npm run build:block-permissions
+			$upsell     = file_exists( __DIR__ . "/{$upsell_dir}upsell.asset.php" ) ? include __DIR__ . "/{$upsell_dir}upsell.asset.php" : array();
+			$version    = isset( $upsell['version'] ) ? $upsell['version'] : null;
+
+			wp_enqueue_script( 'block-editor-mp-upsell', plugin_dir_url( __FILE__ ) . $upsell_dir . 'upsell.js', array(
+				'wp-block-editor',
 				'wp-compose',
 				'wp-element',
 				'wp-hooks',
 				'wp-components'
-			), null, true );
+			), $version, true );
+			wp_enqueue_style( 'block-editor-mp-upsell', plugin_dir_url( __FILE__ ) . $upsell_dir . 'upsell.css', array(), $version );
+			wp_style_add_data( 'block-editor-mp-upsell', 'rtl', 'replace' );
 			wp_localize_script( 'block-editor-mp-upsell', 'membersUpsell', array(
 				'title' => __( 'Permissions', 'members' ),
 				'message' => __( 'To protect this block by paid membership or centrally with a content protection rule, add MemberPress.', 'members' )
 			) );
 		}
+	}
+
+	/**
+	 * AJAX handler for resetting roles to default WordPress roles.
+	 * Only removes roles that were created via the Members UI; roles from other
+	 * plugins (e.g. WooCommerce) are left unchanged.
+	 *
+	 * @since  3.2.18
+	 * @access public
+	 * @return void
+	 */
+	public function reset_roles() {
+		
+		// Verify nonce
+		if ( ! wp_verify_nonce( $_POST['nonce'] ?? null, 'members_reset_roles' ) ) {
+			wp_send_json_error();
+		}
+
+		// Check user capabilities
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error();
+		}
+
+		$default_roles = array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' );
+
+		$members_created_roles = members_get_created_roles();
+		$default_role_option   = get_option( 'default_role', 'subscriber' );
+
+		// If the site default is a Members-created role we're about to remove, set default to subscriber.
+		if ( in_array( $default_role_option, $members_created_roles, true ) ) {
+			update_option( 'default_role', 'subscriber' );
+			$default_role_option = 'subscriber';
+		}
+
+		// Fallback for reassigning users: use site default if it's a core role, else subscriber.
+		$fallback_role = in_array( $default_role_option, $default_roles, true ) ? $default_role_option : 'subscriber';
+
+		foreach ( $members_created_roles as $role_name ) {
+			if ( in_array( $role_name, $default_roles, true ) ) {
+				continue;
+			}
+			if ( ! get_role( $role_name ) ) {
+				members_untrack_created_role( $role_name );
+				continue;
+			}
+			$users = get_users( array( 'role' => $role_name ) );
+			if ( ! empty( $users ) ) {
+				foreach ( $users as $user ) {
+					if ( count( $user->roles ) <= 1 ) {
+						$user->set_role( $fallback_role );
+					} else {
+						$user->remove_role( $role_name );
+					}
+				}
+			}
+			remove_role( $role_name );
+			members_untrack_created_role( $role_name );
+		}
+
+		// Reset the five default WordPress roles to core defaults.
+		foreach ( $default_roles as $role_name ) {
+			remove_role( $role_name );
+		}
+
+		// Re-add default roles using WordPress core
+		require_once( ABSPATH . 'wp-admin/includes/schema.php' );
+		populate_roles();
+
+		// Add Members plugin capabilities back to administrator (mirror activation logic)
+		$admin_role = get_role( 'administrator' );
+		if ( $admin_role ) {
+			$admin_role->add_cap( 'restrict_content' ); // Edit per-post content permissions
+			$admin_role->add_cap( 'list_roles'       ); // View roles in backend
+			if ( ! is_multisite() ) {
+				$admin_role->add_cap( 'create_roles' ); // Create new roles
+				$admin_role->add_cap( 'delete_roles' ); // Delete existing roles
+				$admin_role->add_cap( 'edit_roles'   ); // Edit existing roles/caps
+			}
+		}
+
+		// Re-run active add-ons' activators so the caps they granted come back.
+		foreach ( array_unique( array_filter( (array) get_option( 'members_active_addons', array() ), 'is_string' ) ) as $addon ) {
+			$this->run_addon_activator( $addon );
+		}
+
+		wp_send_json_success();
 	}
 }
 

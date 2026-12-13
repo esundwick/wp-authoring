@@ -1,36 +1,33 @@
 /**
  * WordPress dependencies.
  */
+
+import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { PanelBody, BaseControl, SelectControl } from '@wordpress/components';
 
 export default function GroupRow(props) {
 	const { updateData, data } = props;
+	const groupValue =
+		!data.group || data.group === 'default' ? 'settings' : data.group;
 
 	return (
-		<PanelBody>
-			<BaseControl
-				id="lazyblocks-settings-group"
-				label={__('Group', 'lazy-blocks')}
-				__nextHasNoMarginBottom
-			>
-				<SelectControl
-					id="lazyblocks-settings-row-group"
-					value={data.group}
-					options={[
-						{ label: 'Default', value: 'default' },
-						{ label: 'Styles', value: 'styles' },
-						{ label: 'Advanced', value: 'advanced' },
-					]}
-					onChange={(value) =>
-						updateData({
-							group: value,
-						})
-					}
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
-				/>
-			</BaseControl>
-		</PanelBody>
+		<SelectControl
+			id="lazyblocks-settings-row-group"
+			label={__('Group', 'lazy-blocks')}
+			value={groupValue}
+			options={[
+				{ label: 'Settings', value: 'settings' },
+				{ label: 'Content', value: 'content' },
+				{ label: 'List View', value: 'list' },
+				{ label: 'Styles', value: 'styles' },
+				{ label: 'Advanced', value: 'advanced' },
+			]}
+			onChange={(value) =>
+				updateData({
+					group: value,
+				})
+			}
+			__nextHasNoMarginBottom
+		/>
 	);
 }

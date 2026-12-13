@@ -2,20 +2,23 @@
 
 [Handoff index](README.md)
 
-## Deterministic verification runbook
+For Internal Guides, use the [plugin verification commands](../../wp-content/plugins/internal-guides/README.md). They cover guide permissions, autosave, editor behavior, and anonymous HTTP access. The HTTP check requires the local server.
+
+## Editorial Reviewer verification
 
 Run from the repository root against the local playground, with the custom plugin/provider active and `editorial-admin` and sample draft present. Native builder tests need AI 1.5.0; `editorial-notes.php` additionally needs Editorial Notes enabled so its ability is registered. The unavailable-provider regression currently uses the registered OpenAI provider class as a test precondition; ensure `ai-provider-for-openai` is available/active for that test.
 
 ```sh
 php -d error_reporting=22527 tests/review.php
 php -d error_reporting=22527 tests/provider.php
+php -d error_reporting=22527 tests/openrouter-fallback.php
 php -d error_reporting=22527 tests/request-budget.php
 php -d error_reporting=22527 tests/editorial-notes.php
 php -d error_reporting=22527 tests/ai-routing.php
 php -d error_reporting=22527 .local/tools/wp-cli.phar --skip-plugins=ai-provider-for-openrouter eval-file tests/provider-unavailable.php
 python3 tests/router.py
 node tests/editor-state.cjs
-php -l wp-content/plugins/editorial-reviewer/includes/openrouter-free.php
+php -l wp-content/plugins/editorial-reviewer/includes/openrouter-model.php
 php -l wp-content/plugins/editorial-reviewer/includes/ai-routing.php
 ```
 
@@ -25,6 +28,7 @@ These are standalone scripts, not a PHPUnit/npm build pipeline. No asset build i
 | --- | --- |
 | `review.php` | Findings validation, size/policy limits, anonymous/other-author denial, unsupported post types, no post mutation. |
 | `provider-fixture.php` | Helper loaded by transport tests; intercepts HTTP in that CLI process, supplies fake registry auth and synthetic responses, blocks unrelated HTTP. Never load it into the running site. |
+| `openrouter-fallback.php` | Both routing modes, credential separation, default free-only behavior, one fallback within the original budget, unchanged request payload, and Connectors logo resolution. |
 | `request-budget.php` | Finite/unlimited PHP time budgets, five-second headroom, exhausted-budget rejection, bounded connect timeout, and immutable caller options. |
 | `provider.php` | Real REST/SDK path with controlled responses: endpoint/auth, free route, schema, unsaved content, normal/empty/invalid/object/incomplete/network/rate-limit/timeout outcomes, eight requests without retry, unchanged article. |
 | `editorial-notes.php` | Registered native notes ability's actual private builder supports structured output and reaches free router. |
@@ -35,7 +39,7 @@ These are standalone scripts, not a PHPUnit/npm build pipeline. No asset build i
 
 ## Evidence and limits
 
-The implementation session reported these checks passing after the shared completion-parser fix on November 19, 2026. This documentation task inspected source; it does not relabel historical results as a new complete test run.
+The November 19, 2026 implementation session reported these checks passing after the shared completion-parser fix. The browser checks below remain open.
 
 Live synthetic checks previously succeeded:
 
@@ -67,7 +71,7 @@ The earlier in-app browser showed the sidebar and setup error state but had a bl
 - For routing work, keep free-only selection and failure-closed behavior unless the user explicitly changes that policy.
 - For upstream updates, run actual-builder fixtures before live checks; inspect hook and SDK signature changes.
 - For live checks, use a small synthetic prompt and report what was actually exercised. Do not log credentials or unpublished content.
-- When committing, inspect staged paths and include the user's requested Codex attribution. Do not include unrelated plugin updates or ignored local state.
+- Inspect staged paths before committing. Evan requested the attribution `Implemented by Codex.` for implementation commits authored by Codex.
 
 ## Remaining work and intentional limits
 

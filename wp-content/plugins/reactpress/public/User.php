@@ -23,7 +23,12 @@
 
 namespace ReactPress\User;
 
+if (!defined('ABSPATH')) {
+	exit;
+}
+
 use ReactPress\Admin\Utils;
+use ReactPress\Includes\PostFrontend;
 
 class User {
 
@@ -96,13 +101,13 @@ class User {
 	 * ReactPress apps, to remove some errors with Vite.
 	 */
 	function add_type_module_to_scripts(string $tag, string $handle, string $src): string {
-        if (str_starts_with($handle, 'rp-react-app-asset')) {
-          // Write the first JS as script and the rest (dependents) as modulepreload links
-		  if (str_ends_with($handle, '-0')) {
-            $tag = '<script id="' . $handle . '" type="module" crossorigin src="' . esc_url($src) . '"></script>';
-		  } else {
-            $tag = '<link id="' . $handle . '" rel="modulepreload" crossorigin href="' . esc_url($src) . '">';
-		  }
+		if (str_starts_with($handle, 'rp-react-app-asset')) {
+			// Write the first JS as script and the rest (dependents) as modulepreload links
+			if (str_ends_with($handle, '-0')) {
+				$tag = '<script id="' . $handle . '" type="module" crossorigin src="' . esc_url($src) . '"></script>';
+			} else {
+				$tag = '<link id="' . $handle . '" rel="modulepreload" crossorigin href="' . esc_url($src) . '">';
+			}
 		}
 
 		return $tag;
@@ -119,34 +124,42 @@ class User {
 	 * @since 1.0.0
 	 */
 	public function repr_change_page_template($template) {
-		if (is_page()) {
-			$meta = get_post_meta(intval(get_the_ID()));
-
-			// Check if the page template is a Reactpress template
-			if (
-				!empty($meta['_wp_page_template'][0]) &&
-				$meta['_wp_page_template'][0] != $template &&
-				'default' !== $meta['_wp_page_template'][0] &&
-				strpos($meta['_wp_page_template'][0], 'react-page-template.php')
-			) {
-				// At this point we know it's a Reactpress template
-				$template = $meta['_wp_page_template'][0];
-
-				// determine the location of the templates folder reference
-				$ndx = intval(strpos($template, 'templates/'));
-
-				// If it's not at the beginning
-				if (0 != $ndx) {
-					// change the template to be relative to the plugin's folder (i.e., templates/react-page-template.php)
-					$template = substr($template, $ndx);
-				}
-
-				// Prepend the real path at runtime
-				$template = REPR_PLUGIN_PATH . $template;
-			}
+		if (!is_page()) {
+			return $template;
 		}
 
-		return $template;
+		$meta = get_post_meta(intval(get_the_ID()));
+		$stored = $meta['_wp_page_template'][0] ?? '';
+		if (!is_string($stored) || $stored === '' || $stored === 'default') {
+			return $template;
+		}
+
+		$allowed = [
+			'templates/empty-react-page-template.php',
+			'templates/react-page-template.php',
+		];
+		$relative = $stored;
+		$ndx = strpos($stored, 'templates/');
+		if ($ndx !== false) {
+			$relative = substr($stored, $ndx);
+		}
+		if (!in_array($relative, $allowed, true)) {
+			return $template;
+		}
+
+		$candidate = REPR_PLUGIN_PATH . $relative;
+		$real = realpath($candidate);
+		$plugin_root = realpath(REPR_PLUGIN_PATH);
+		if ($real === false || $plugin_root === false || !is_file($real)) {
+			return $template;
+		}
+		$real_norm = str_replace('\\', '/', $real);
+		$root_prefix = rtrim(str_replace('\\', '/', $plugin_root), '/') . '/';
+		if (!str_starts_with($real_norm, $root_prefix)) {
+			return $template;
+		}
+
+		return $real;
 	}
 
 	/**
@@ -161,30 +174,30 @@ class User {
 		// Only load react app scripts on pages that contain our apps
 		global $post, $wp_scripts, $wp_styles;
 		$repr_apps = Utils::get_apps();
-		$pageIds = $repr_apps ? array_map(fn ($el) => $el['pageIds'], $repr_apps) : [];
+		$pageIds = $repr_apps ? array_map(fn($el) => $el['pageIds'], $repr_apps) : [];
 
 		$valid_pages = array_merge(...$pageIds);
 		if (is_page() && in_array($post->ID, $valid_pages)) {
-			$suitable_apps = array_values(array_filter($repr_apps, fn ($el) => in_array($post->ID, $el['pageIds'])));
+			$suitable_apps = array_values(array_filter($repr_apps, fn($el) => in_array($post->ID, $el['pageIds'])));
 			foreach ($suitable_apps as $app_index => $current_app) {
 
 				// Setting path variables.
-				$appname = $current_app['appname'];
-				$plugin_app_dir_url = escapeshellcmd(REPR_APPS_URL . "/{$appname}/");
+				$appname = sanitize_file_name($current_app['appname']);
+				$plugin_app_dir_url = REPR_APPS_URL . "/{$appname}/";
 				$apptype = Utils::get_app_type($appname);
 				$css_files = [];
 				$js_files = [];
 				// setting up vite app
 				if ($apptype === 'development_vite' || $apptype === 'deployment_vite') {
-				    [$js_files, $css_files] = $this->setup_vite_application_files($appname);
+					[$js_files, $css_files] = $this->setup_vite_application_files($appname);
 				}
 				// setting up cra app
 				else {
-				    [$js_files, $css_files] = $this->setup_cra_application_files($appname);
+					[$js_files, $css_files] = $this->setup_cra_application_files($appname);
 				}
 
 				if (empty($js_files)) {
-				    return false;
+					return false;
 				}
 
 				// deque styles and scripts
@@ -205,7 +218,7 @@ class User {
 
 				// Load css files.
 				foreach ($css_files as $index => $css_file) {
-					wp_enqueue_style('rp-react-app-asset-' . $app_index . '-' . $index, $css_file);
+					wp_enqueue_style('rp-react-app-asset-' . $app_index . '-' . $index, $css_file, array(), REPR_VERSION);
 				}
 
 				// Load js files.
@@ -215,18 +228,60 @@ class User {
 			}
 			// Variables for app use
 			$current_user = wp_get_current_user();
-			unset($current_user->user_pass); // Don't show encypted password for security reasons.
+
+			$graphql_general_settings = get_option('graphql_general_settings', false);
+
+			// Set default GraphQL endpoint URL as fallback in case no custom setting exists.
+			// This matches WPGraphQL’s default endpoint URL.
+			$graphql_endpoint = 'graphql';
+
+			if (is_array($graphql_general_settings) && !empty($graphql_general_settings['graphql_endpoint']) && is_string($graphql_general_settings['graphql_endpoint'])) {
+				$candidate = trim($graphql_general_settings['graphql_endpoint'], "/ \t\n\r\0\x0B");
+				if ($candidate !== '' && preg_match('#^[A-Za-z0-9/_-]+$#', $candidate)) {
+					$graphql_endpoint = $candidate;
+				}
+			}
+
+			$safe_post = ($post instanceof \WP_Post)
+				? PostFrontend::for_localize_script($post)
+				: [];
+
+			// Only public profile fields. Raw user meta includes session tokens.
+			$safe_meta = [
+				'first_name' => '',
+				'last_name' => '',
+				'nickname' => '',
+				'description' => '',
+			];
+			if ($current_user->ID) {
+				foreach (array_keys($safe_meta) as $meta_key) {
+					$meta_value = get_user_meta($current_user->ID, $meta_key, true);
+					$safe_meta[$meta_key] = is_string($meta_value) ? $meta_value : '';
+				}
+			}
+
 			wp_localize_script('rp-react-app-asset-0-0', 'reactPress', array(
 				'api' => [
 					'nonce' => wp_create_nonce('wp_rest'),
 					'rest_url' => esc_url_raw(rest_url()),
-					'graphql_url' => esc_url_raw(site_url(get_option('graphql_general_settings', ["graphql_endpoint" => 'graphql'])['graphql_endpoint'])),
+					'graphql_url' => esc_url_raw(site_url($graphql_endpoint)),
 				],
-				'post' => $post,
-				'user' => $current_user,
-				'usermeta' => get_user_meta(
-					get_current_user_id()
-				),
+				'post' => $safe_post,
+				'user' => [
+					'ID' => (int) $current_user->ID,
+					'caps' => $current_user->caps,
+					'roles' => array_values((array) $current_user->roles),
+					'allcaps' => $current_user->allcaps,
+					'data' => [
+						'ID' => (int) $current_user->ID,
+						'user_login' => (string) $current_user->user_login,
+						'user_nicename' => (string) $current_user->user_nicename,
+						'user_email' => (string) $current_user->user_email,
+						'user_url' => (string) $current_user->user_url,
+						'display_name' => (string) $current_user->display_name,
+					],
+				],
+				'usermeta' => $safe_meta,
 			));
 		}
 	}
@@ -237,57 +292,56 @@ class User {
 	 *
 	 * @return array<string[]>
 	 */
-	private function setup_vite_application_files(string $appname): array
-	{
-        $js_files = [];
-        $css_files = [];
+	private function setup_vite_application_files(string $appname): array {
+		$js_files = [];
+		$css_files = [];
 
-        $react_app_build = REPR_APPS_PATH . '/' . $appname . '/dist/assets';
-        if (file_exists($react_app_build)) {
-            $assets_files = scandir($react_app_build);
+		$react_app_build = REPR_APPS_PATH . '/' . $appname . '/dist/assets';
+		if (file_exists($react_app_build)) {
+			$assets_files = scandir($react_app_build);
 
-            if ($assets_files) {
-                $appAssetsUrl = Utils::app_url($appname) . '/dist/assets/';
+			if ($assets_files) {
+				$appAssetsUrl = Utils::app_url($appname) . '/dist/assets/';
 
-                // Filter down to the js files
-                $js_files = array_filter(
-                    $assets_files,
-                    fn ($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'js'
-                    );
+				// Filter down to the js files
+				$js_files = array_filter(
+					$assets_files,
+					fn($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'js'
+				);
 
-                // Sort files so index*.js is first, followed by the other js files in sorted order
-                usort($js_files, function (string $a, string $b): int {
-                    $result = 0;
+				// Sort files so index*.js is first, followed by the other js files in sorted order
+				usort($js_files, function (string $a, string $b): int {
+					$result = 0;
 
-                    if (0 === stripos($a, 'index')) {
-                        $result = -1;
-                    } elseif (0 === stripos($b, 'index')) {
-                        $result = 1;
-                    } elseif (0 === strpos($a, '@') && 0 === strpos($b, '@')) {
-                        $result = strcmp($a, $b);
-                    } elseif (0 === strpos($a, '@')) {
-                        return 1;
-                    } elseif (0 === strpos($b, '@')) {
-                        return -1;
-                    } else {
-                        $result = strcmp($a, $b);
-                    }
+					if (0 === stripos($a, 'index')) {
+						$result = -1;
+					} elseif (0 === stripos($b, 'index')) {
+						$result = 1;
+					} elseif (0 === strpos($a, '@') && 0 === strpos($b, '@')) {
+						$result = strcmp($a, $b);
+					} elseif (0 === strpos($a, '@')) {
+						return 1;
+					} elseif (0 === strpos($b, '@')) {
+						return -1;
+					} else {
+						$result = strcmp($a, $b);
+					}
 
-                    return $result;
-                });
+					return $result;
+				});
 
-    			// We use array_values to reindex the array (because PHP)
-	       		$js_files = array_map(fn ($file_name) => $appAssetsUrl . $file_name, $js_files);
+				// We use array_values to reindex the array (because PHP)
+				$js_files = array_map(fn($file_name) => $appAssetsUrl . $file_name, $js_files);
 
-                $css_files = array_map(fn ($file_name) => $appAssetsUrl . $file_name, array_filter(
-                    $assets_files,
-                    fn ($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'css'
-                    ));
-            }
-        }
+				$css_files = array_map(fn($file_name) => $appAssetsUrl . $file_name, array_filter(
+					$assets_files,
+					fn($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'css'
+				));
+			}
+		}
 
-        return [$js_files, $css_files];
-    }
+		return [$js_files, $css_files];
+	}
 
 	/**
 	 *
@@ -296,22 +350,33 @@ class User {
 	 *
 	 * @return array<string[]>
 	 */
-	private function setup_cra_application_files(string $appname): array
-	{
+	private function setup_cra_application_files(string $appname): array {
 		$js_files = [];
 		$css_files = [];
 
-		$react_app_build = escapeshellcmd(REPR_APPS_URL . "/{$appname}/") . 'build/';
-		$manifest_path = escapeshellcmd(REPR_APPS_PATH . "/{$appname}/build/asset-manifest.json");
+		$react_app_build = REPR_APPS_URL . "/{$appname}/build/";
+		$manifest_path = REPR_APPS_PATH . "/{$appname}/build/asset-manifest.json";
+		$real_manifest = realpath($manifest_path);
+		$real_apps = realpath(REPR_APPS_PATH);
+		if (
+			$real_manifest === false
+			|| $real_apps === false
+			|| !is_file($real_manifest)
+			|| !str_starts_with(str_replace('\\', '/', $real_manifest), rtrim(str_replace('\\', '/', $real_apps), '/') . '/')
+		) {
+			return [$js_files, $css_files];
+		}
+		$manifest_path = $real_manifest;
 
 		// Request manifest file.
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Converts file_get_contents() warnings to exceptions; restored below.
 		set_error_handler(
 			// Needed to surpress pontential errors in file_get_contents and make try/catch
 			// usable for php errors - which are much older than exceptions.
 			function ($severity, $message, $file, $line) {
-				throw new \ErrorException($message, $severity, $severity, $file, $line);
+				throw new \ErrorException(esc_html($message), absint($severity), absint($severity), esc_html($file), absint($line));
 			}
-			);
+		);
 		$request = false;
 		try {
 			$request = file_get_contents($manifest_path);
@@ -331,19 +396,33 @@ class User {
 					$assets_files = $files_data->entrypoints;
 
 					// We use array_values to reindex the array (because PHP)
-					$js_files = array_map(fn ($file_name) => $react_app_build . $file_name, array_values(array_filter(
+					$js_files = array_map(fn($file_name) => $react_app_build . $file_name, array_values(array_filter(
 						$assets_files,
-						fn ($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'js'
-						)));
-					$css_files = array_map(fn ($file_name) => $react_app_build . $file_name, array_filter(
+						fn($file_string) => is_string($file_string) && pathinfo($file_string, PATHINFO_EXTENSION) === 'js' && $this->is_safe_asset_path($file_string)
+					)));
+					$css_files = array_map(fn($file_name) => $react_app_build . $file_name, array_filter(
 						$assets_files,
-						fn ($file_string) => pathinfo($file_string, PATHINFO_EXTENSION) === 'css'
-						));
+						fn($file_string) => is_string($file_string) && pathinfo($file_string, PATHINFO_EXTENSION) === 'css' && $this->is_safe_asset_path($file_string)
+					));
 				}
 			}
 		}
 
 		return [$js_files, $css_files];
+	}
+
+	/**
+	 * Build-manifest paths must stay relative. A poisoned manifest must not
+	 * be able to point script tags at another host.
+	 */
+	private function is_safe_asset_path(string $file_string): bool {
+		if ($file_string === '' || str_contains($file_string, '..') || str_contains($file_string, '\\')) {
+			return false;
+		}
+		if (str_starts_with($file_string, '//') || preg_match('#^[a-z][a-z0-9+.-]*:#i', $file_string)) {
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -353,10 +432,10 @@ class User {
 	 */
 	public function add_repr_apps_rewrite_rules() {
 		$repr_apps = Utils::get_apps();
-		$repr_apps_with_routing = array_filter($repr_apps, fn ($el) => $el['allowsRouting']);
+		$repr_apps_with_routing = array_filter($repr_apps, fn($el) => $el['allowsRouting']);
 		$permalinkArrays = array_map(
-			fn ($el) => array_map(
-				fn ($pg) => $pg['permalink'],
+			fn($el) => array_map(
+				fn($pg) => $pg['permalink'],
 				$el['pages']
 			),
 			$repr_apps_with_routing
@@ -366,12 +445,12 @@ class User {
 		foreach ($permalinks as $permalink) {
 			add_rewrite_rule(
 				'^' .
-				// Trim leading and trailing slashes to get `^foo/bar/(.*)?` not `^/foo/bar//(.*)?`
-				trim(wp_make_link_relative($permalink), '/') .
-				'/(.*)?',
+					// Trim leading and trailing slashes to get `^foo/bar/(.*)?` not `^/foo/bar//(.*)?`
+					trim(wp_make_link_relative($permalink), '/') .
+					'/(.*)?',
 				'index.php?pagename=' .
-				// Trim leading and trailing slashes to get `index.php?pagename=foo/bar` not `index.php?pagename=/foo/bar/`
-				trim(wp_make_link_relative($permalink), '/'),
+					// Trim leading and trailing slashes to get `index.php?pagename=foo/bar` not `index.php?pagename=/foo/bar/`
+					trim(wp_make_link_relative($permalink), '/'),
 				'top'
 			);
 		}

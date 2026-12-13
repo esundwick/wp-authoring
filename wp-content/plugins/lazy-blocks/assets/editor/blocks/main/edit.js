@@ -2,30 +2,31 @@
 /**
  * External dependencies.
  */
-import classnames from 'classnames/dedupe';
 
+import {
+	BlockControls,
+	InspectorControls,
+	useBlockProps,
+} from '@wordpress/block-editor';
+import { ToolbarButton } from '@wordpress/components';
+import { useThrottle } from '@wordpress/compose';
+import { useEntityProp } from '@wordpress/core-data';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { applyFilters } from '@wordpress/hooks';
 /**
  * WordPress dependencies.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useRef, useEffect, useState } from '@wordpress/element';
-import { ToolbarButton } from '@wordpress/components';
-import { useSelect, useDispatch } from '@wordpress/data';
-import { useEntityProp } from '@wordpress/core-data';
-import { useThrottle } from '@wordpress/compose';
-import {
-	InspectorControls,
-	useBlockProps,
-	BlockControls,
-} from '@wordpress/block-editor';
+import classnames from 'classnames/dedupe';
 
 /**
  * Internal dependencies.
  */
 import PreviewServerCallback from '../../../components/preview-server-callback';
 import RenderControls from '../../../components/render-controls';
-import getControlValue from '../../../utils/get-control-value';
 import checkControlValidity from '../../../utils/check-control-validity';
+import getControlValue from '../../../utils/get-control-value';
 
 let options = window.lazyblocksGutenberg;
 if (!options || !options.blocks || !options.blocks.length) {
@@ -36,10 +37,28 @@ if (!options || !options.blocks || !options.blocks.length) {
 	};
 }
 
+const DEFAULT_GROUP = 'settings';
+const LEGACY_DEFAULT_GROUP = 'default';
+const INSPECTOR_GROUPS = [
+	DEFAULT_GROUP,
+	'content',
+	'list',
+	'styles',
+	'advanced',
+];
+
+function normalizeControlGroup(group = LEGACY_DEFAULT_GROUP) {
+	if (group === DEFAULT_GROUP) {
+		return LEGACY_DEFAULT_GROUP;
+	}
+
+	return group;
+}
+
 const blocksWithErrors = {};
 
 export default function BlockEdit(props) {
-	const { lazyBlockData, clientId, isSelected, attributes } = props;
+	const { lazyBlockData, clientId, isSelected, attributes, context } = props;
 
 	const isFirstLoad = useRef(true);
 	const isMounted = useRef(true);
@@ -50,9 +69,10 @@ export default function BlockEdit(props) {
 	const [allowErrorNotice, setAllowErrorNotice] = useState(!isSelected);
 	const [invalidControlsCount, setInvalidControlsCount] = useState(0);
 
-	const { innerBlockSelected, postType } = useSelect(
+	const { innerBlockSelected, postType, isPreviewMode } = useSelect(
 		(select) => {
-			const { hasSelectedInnerBlock } = select('core/block-editor');
+			const { hasSelectedInnerBlock, getSettings } =
+				select('core/block-editor');
 
 			// This select is not available in the Widgets editor, so we have to check it.
 			const { getCurrentPostType } = select('core/editor') || {};
@@ -60,6 +80,7 @@ export default function BlockEdit(props) {
 			return {
 				innerBlockSelected: hasSelectedInnerBlock(clientId, true),
 				postType: getCurrentPostType && getCurrentPostType(),
+				isPreviewMode: getSettings().isPreviewMode,
 			};
 		},
 		[clientId]
@@ -136,8 +157,8 @@ export default function BlockEdit(props) {
 		let shouldLock = 0;
 		let thereIsRequired = false;
 
-		// Prevent if not allowed or component already unmounted.
-		if (!allowErrorNotice || !isMounted.current) {
+		// Prevent if not allowed, component already unmounted, or in preview mode (e.g., block inserter preview).
+		if (!allowErrorNotice || !isMounted.current || isPreviewMode) {
 			return;
 		}
 
@@ -238,12 +259,10 @@ export default function BlockEdit(props) {
 	);
 
 	const attsForRender = {};
-	const controlsHasGroup = {
-		// Default group is always available to show error notices.
-		default: true,
-		styles: false,
-		advanced: false,
-	};
+	const controlsHasGroup = INSPECTOR_GROUPS.reduce((result, group) => {
+		result[group] = group === DEFAULT_GROUP;
+		return result;
+	}, {});
 	let hasContentControls = false;
 
 	// prepare data for preview.
@@ -258,15 +277,19 @@ export default function BlockEdit(props) {
 		}
 
 		if (lazyBlockData.controls[k].placement !== 'content') {
-			switch (lazyBlockData.controls[k].group) {
-				case 'default':
-					controlsHasGroup.default = true;
+			const group =
+				lazyBlockData.controls[k].group || LEGACY_DEFAULT_GROUP;
+
+			switch (group) {
+				case LEGACY_DEFAULT_GROUP:
+				case DEFAULT_GROUP:
+					controlsHasGroup[DEFAULT_GROUP] = true;
 					break;
+				case 'content':
+				case 'list':
 				case 'styles':
-					controlsHasGroup.styles = true;
-					break;
 				case 'advanced':
-					controlsHasGroup.advanced = true;
+					controlsHasGroup[group] = true;
 					break;
 			}
 		}
@@ -291,6 +314,13 @@ export default function BlockEdit(props) {
 	reservedAttributes.forEach((attr) => {
 		attsForRender[attr] = attributes[attr];
 	});
+
+	// Allow 3rd-party code to add attributes, which are not registered as controls.
+	const filteredAttsForRender = applyFilters(
+		'lzb.editor.BlockEdit.attributesForRender',
+		attsForRender,
+		{ attributes, meta, lazyBlockData, props }
+	);
 
 	// show code preview
 	let showPreview = true;
@@ -340,13 +370,15 @@ export default function BlockEdit(props) {
 				return null;
 			}
 
+			const normalizedGroup = normalizeControlGroup(group);
+
 			return (
 				<InspectorControls key={`inspector-${group}`} group={group}>
 					<div
 						className={`lzb-inspector-controls lzb-inspector-controls-${group}`}
 						data-lazyblocks-block-name={props.name}
 					>
-						{'default' === group &&
+						{DEFAULT_GROUP === group &&
 							allowErrorNotice &&
 							invalidControlsCount > 0 && (
 								<div className="lzb-invalid-notice">
@@ -364,7 +396,7 @@ export default function BlockEdit(props) {
 							)}
 						<RenderControls
 							placement="inspector"
-							group={group}
+							group={normalizedGroup}
 							isLazyBlockSelected={isLazyBlockSelected}
 							allowErrorNotice={allowErrorNotice}
 							meta={meta}
@@ -395,7 +427,8 @@ export default function BlockEdit(props) {
 				<PreviewServerCallback
 					block={lazyBlockData.slug}
 					clientId={clientId}
-					attributes={attsForRender}
+					attributes={filteredAttsForRender}
+					context={context}
 					withBlockProps
 				/>
 			</>
@@ -446,7 +479,8 @@ export default function BlockEdit(props) {
 						<PreviewServerCallback
 							block={lazyBlockData.slug}
 							clientId={clientId}
-							attributes={attsForRender}
+							attributes={filteredAttsForRender}
+							context={context}
 						/>
 					</div>
 				) : null}

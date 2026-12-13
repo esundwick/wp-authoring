@@ -1016,24 +1016,55 @@ if ( ! class_exists( 'acf_field_repeater' ) ) :
 			$name_parts = array();
 
 			foreach ( $field_keys as $field_key ) {
-				if ( ! acf_is_field_key( $field_key ) ) {
-					if ( 'acfcloneindex' === $field_key ) {
-						$name_parts[] = 'acfcloneindex';
-						continue;
-					}
+				// Preserve acfcloneindex
+				if ( 'acfcloneindex' === $field_key ) {
+					$name_parts[] = 'acfcloneindex';
+					continue;
+				}
 
-					$row_num = str_replace( 'row-', '', $field_key );
+				// Handle row numbers (row-0, row-1, etc.)
+				if ( strpos( $field_key, 'row-' ) === 0 ) {
+					$row_num = substr( $field_key, 4 );
 					if ( is_numeric( $row_num ) ) {
 						$name_parts[] = (int) $row_num;
 						continue;
 					}
 				}
 
-				$field = acf_get_field( $field_key );
+				// Handle compound keys (field_..._field_...)
+				$compound_keys = preg_split( '/_field_/', $field_key );
+				if ( count( $compound_keys ) > 1 ) {
+					foreach ( $compound_keys as $i => $sub_key ) {
+						if ( $i > 0 ) {
+							$sub_key = 'field_' . $sub_key;
+						}
 
-				if ( $field ) {
-					$name_parts[] = $field['name'];
+						// Seamless clone fields use compound keys which can be skipped.
+						$field = acf_get_field( $sub_key );
+						if ( $field && 'clone' === $field['type'] && 'seamless' === $field['display'] ) {
+							continue;
+						}
+
+						$name_parts[] = $field && ! empty( $field['name'] ) ? $field['name'] : $sub_key;
+					}
+					continue;
 				}
+
+				// Handle standard field keys
+				if ( strpos( $field_key, 'field_' ) === 0 ) {
+
+					// Skip clone fields with prefix_name disabled.
+					$field = acf_get_field( $field_key );
+					if ( $field && 'clone' === $field['type'] && empty( $field['prefix_name'] ) ) {
+						continue;
+					}
+
+					$name_parts[] = $field && ! empty( $field['name'] ) ? $field['name'] : $field_key;
+					continue;
+				}
+
+				// Fallback: just add as is
+				$name_parts[] = $field_key;
 			}
 
 			return implode( '_', $name_parts );
@@ -1049,18 +1080,30 @@ if ( ! class_exists( 'acf_field_repeater' ) ) :
 		public function ajax_get_rows() {
 			$args = acf_request_args(
 				array(
-					'field_name'    => '',
-					'field_key'     => '',
-					'post_id'       => 0,
-					'rows_per_page' => 0,
-					'refresh'       => false,
-					'nonce'         => '',
+					'field_name'        => '',
+					'field_key'         => '',
+					'post_id'           => 0,
+					'rows_per_page'     => 0,
+					'refresh'           => false,
+					'nonce'             => '',
+					'options_page_slug' => '',
 				)
 			);
 
-			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true ) ) {
+			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true, 'repeater' ) ) {
 				$error = array( 'error' => __( 'Invalid nonce.', 'secure-custom-fields' ) );
 				wp_send_json_error( $error, 401 );
+			}
+
+			$post_id_info = acf_decode_post_id( acf_get_valid_post_id( $args['post_id'] ) );
+			if ( ! acf_current_user_can_edit_in_context( $post_id_info, sanitize_text_field( $args['options_page_slug'] ) ) ) {
+				$error = array( 'error' => __( 'Sorry, you do not have permission to do that.', 'secure-custom-fields' ) );
+				wp_send_json_error( $error, 403 );
+			}
+
+			if ( ! acf_current_user_can_edit_post( (int) $args['post_id'] ) ) {
+				$error = array( 'error' => __( 'Sorry, you do not have permission to do that.', 'secure-custom-fields' ) );
+				wp_send_json_error( $error, 404 );
 			}
 
 			if ( '' === $args['field_name'] || '' === $args['field_key'] ) {
@@ -1080,6 +1123,11 @@ if ( ! class_exists( 'acf_field_repeater' ) ) :
 			// Make sure we have a valid field.
 			$field = acf_validate_field( $field );
 
+			if ( empty( $field['pagination'] ) ) {
+				$error = array( 'error' => __( 'Pagination is not enabled for this field.', 'secure-custom-fields' ) );
+				wp_send_json_error( $error, 400 );
+			}
+
 			// Make sure that we only get a subset of the rows.
 			$this->is_rendering = true;
 
@@ -1093,18 +1141,178 @@ if ( ! class_exists( 'acf_field_repeater' ) ) :
 			 * We have to swap out the field name with the one sent via JS,
 			 * as the repeater could be inside a subfield.
 			 */
-			$field['name'] = $args['field_name'];
-
-			$field['value']   = acf_get_value( $post_id, $field );
-			$field            = acf_prepare_field( $field );
-			$repeater_table   = new ACF_Repeater_Table( $field );
-			$response['rows'] = $repeater_table->rows( true );
+			$field['name']   = $args['field_name'];
+			$field['prefix'] = $args['field_prefix'];
+			$field['value']  = acf_get_value( $post_id, $field );
 
 			if ( $args['refresh'] ) {
-				$response['total_rows'] = (int) acf_get_metadata( $post_id, $args['field_name'] );
+				$response['total_rows'] = (int) acf_get_metadata_by_field( $post_id, $field );
 			}
 
+			// Render the rows to be sent back via AJAX, for the object the form was rendered for, so inputs
+			// that sign themselves for it (such as basic uploader nonces) verify when the form is saved.
+			$field          = acf_prepare_field( $field );
+			$repeater_table = new ACF_Repeater_Table( $field );
+
+			_acf_in_field_render(
+				$this->get_ajax_render_id( $args ),
+				function () use ( $repeater_table, &$response ) {
+					$response['rows'] = $repeater_table->rows( true );
+				}
+			);
+
 			wp_send_json_success( $response );
+		}
+
+		/**
+		 * Returns the render ID of the form a paginated repeater's rows are loaded for.
+		 *
+		 * Matches the render IDs the forms use: options pages are rendered for the page, widgets for their
+		 * widget type, and other objects for their ACF post ID.
+		 *
+		 * @since ACF 6.8.11
+		 *
+		 * @param array $args The request args.
+		 * @return string
+		 */
+		private function get_ajax_render_id( $args ) {
+			$slug = sanitize_text_field( (string) $args['options_page_slug'] );
+			if ( '' !== $slug ) {
+				return 'options/' . $slug;
+			}
+
+			$post_id = sanitize_text_field( (string) $args['post_id'] );
+			if ( preg_match( '/^widget_(.+)-\d+$/', $post_id, $matches ) ) {
+				return acf_form_widget::get_render_id( $matches[1] );
+			}
+
+			return $post_id;
+		}
+
+		/**
+		 * Returns an array of JSON-LD Property output types that are supported by this field type.
+		 *
+		 * @since 6.8
+		 *
+		 * @return string[]
+		 */
+		public function get_jsonld_output_types(): array {
+			return array( 'Thing', 'ItemList' );
+		}
+
+		/**
+		 * Formats the field value for JSON-LD output.
+		 *
+		 * @since 6.8.0
+		 *
+		 * @param mixed          $value   The value of the field.
+		 * @param integer|string $post_id The ID of the post.
+		 * @param array          $field   The field array.
+		 * @return mixed
+		 */
+		public function format_value_for_jsonld( $value, $post_id, $field ) {
+			if ( empty( $value ) || ! is_array( $value ) || empty( $field['sub_fields'] ) ) {
+				return null;
+			}
+
+			// Get output format with fallback.
+			$output_format = $field['schema_output_format'] ?? '';
+			if ( empty( $output_format ) ) {
+				$property      = $field['schema_property'] ?? '';
+				$output_format = \SCF\AI\GEO\Schema::get_default_output_format( $this->name, $property );
+			}
+
+			// Get all Schema.org types for type detection.
+			$all_types   = array_keys( \SCF\AI\GEO\SchemaData::get_type_hierarchy() );
+			$all_types[] = 'Thing';
+
+			$items = array();
+
+			// Process each row.
+			foreach ( $value as $row ) {
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+
+				$row_data = array();
+				$row_type = null;
+
+				// Add @type to each row item if we have a specific output format.
+				// For ItemList, items don't get the @type directly (they get wrapped in ListItem).
+				if ( ! empty( $output_format ) && 'ItemList' !== $output_format ) {
+					$row_type = $output_format;
+				}
+
+				// Process each sub field in the row.
+				foreach ( $field['sub_fields'] as $sub_field ) {
+					// Get the sub field value - try both key and name.
+					$sub_value = $row[ $sub_field['key'] ] ?? $row[ $sub_field['_name'] ] ?? $row[ $sub_field['name'] ] ?? null;
+
+					if ( null === $sub_value ) {
+						continue;
+					}
+
+					// Check if sub field has a schema property mapping.
+					$schema_property = $sub_field['schema_property'] ?? '';
+
+					if ( empty( $schema_property ) ) {
+						// No schema property - skip this field for JSON-LD output.
+						continue;
+					}
+
+					// Check if schema_property is actually a Schema.org type (e.g., HowToStep).
+					// If so, use it as the row's @type instead of as a property.
+					if ( in_array( $schema_property, $all_types, true ) ) {
+						$row_type = $schema_property;
+						continue;
+					}
+
+					// Parse qualified property (e.g., "Thing.name" -> "name") to strip type prefix.
+					$property_name = \SCF\AI\GEO\Schema::get_property_name( $schema_property );
+
+					// Format the sub field value for JSON-LD.
+					$formatted_value = \SCF\AI\GEO\GEO::format_field_value_for_jsonld( $sub_value, $sub_field );
+
+					if ( null !== $formatted_value ) {
+						$row_data[ $property_name ] = $formatted_value;
+					}
+				}
+
+				// Add @type if we determined one.
+				if ( $row_type ) {
+					$row_data = array_merge( array( '@type' => $row_type ), $row_data );
+				}
+
+				// If row has only one property and no @type, extract just the value for cleaner output.
+				if ( count( $row_data ) === 1 && ! isset( $row_data['@type'] ) ) {
+					$items[] = reset( $row_data );
+				} elseif ( ! empty( $row_data ) ) {
+					// Only add row if it has content.
+					$items[] = $row_data;
+				}
+			}
+
+			if ( empty( $items ) ) {
+				return null;
+			}
+
+			// For ItemList, wrap items in the proper structure.
+			if ( 'ItemList' === $output_format ) {
+				$list_items = array();
+				foreach ( $items as $position => $item ) {
+					$list_items[] = array(
+						'@type'    => 'ListItem',
+						'position' => $position + 1,
+						'item'     => $item,
+					);
+				}
+				return array(
+					'@type'           => 'ItemList',
+					'itemListElement' => $list_items,
+				);
+			}
+
+			return $items;
 		}
 	}
 

@@ -23,6 +23,10 @@ composer require wordpress/ai-provider-for-openrouter
 3. Ensure the PHP AI Client plugin is installed and activated
 4. Activate the plugin through the WordPress admin
 
+## Playground routing in WordPress
+
+In **Settings → Connectors**, put your free-route key on the OpenRouter card. Follow **Configure OpenRouter routing and the paid-route key** to choose **Free first, with optional paid fallback** or **Paid first, with free fallback** for Editorial Reviewer and the supported WordPress AI text tools. Free first works with the existing key alone. Saving a paid-route key enables calls to `openrouter/auto`, which can spend credits. You can use the same standard key in both fields or create separate keys with individual spending limits. See the [routing guide](../../../docs/technical/openrouter-routing.md) for setup, fallback conditions, and scope.
+
 ## Usage
 
 ### With WordPress

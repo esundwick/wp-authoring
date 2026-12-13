@@ -25,6 +25,7 @@
 
 	.lzb-content-title {
 		display: flex;
+		color: #000;
 		align-items: center;
 		padding: 20px;
 		padding-top: 0;
@@ -51,6 +52,7 @@
 		}
 
 		h6 {
+			color: currentColor;
 			margin: 0;
 			font-size: 13px;
 			font-weight: 600;
@@ -80,6 +82,7 @@
 	// Columns
 	.lzb-content-controls {
 		display: flex;
+		color: #000;
 		flex-wrap: wrap;
 		margin-bottom: calc(-1 * var(--lzb-controls-columns-gap));
 		margin-left: calc(-1 * var(--lzb-controls-columns-gap));
@@ -294,7 +297,13 @@
 	position: relative;
 
 	.block-editor-link-control {
-		min-width: 100%;
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	.components-input-control {
+		margin-bottom: 0;
 	}
 
 	.block-editor-link-control__settings,
@@ -314,9 +323,9 @@
 
 		&:focus {
 			color: #191e23;
-			border-color: #007cba;
+			border-color: var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
 			outline: 2px solid transparent;
-			box-shadow: 0 0 0 1px #007cba;
+			box-shadow: 0 0 0 1px var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
 		}
 	}
 
@@ -350,6 +359,31 @@
 		}
 		.components-menu-item__item {
 			min-width: 130px;
+		}
+	}
+}
+
+// URL control in content placement.
+.lazyblocks-control-url-in-content {
+	position: relative;
+
+	.lazyblocks-control-url-in-content-button {
+		position: absolute;
+		inset: -5px;
+		opacity: 0;
+		transition: opacity 140ms ease;
+		height: auto;
+		z-index: 2;
+	}
+
+	.lazyblocks-control-url-in-content-button:hover,
+	.lazyblocks-control-url-in-content-button:focus,
+	.lazyblocks-control-url-in-content-button[aria-expanded="true"] {
+		~ .lazyblocks-control-url input[type="text"] {
+			color: #191e23;
+			border-color: var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
+			outline: 2px solid transparent;
+			box-shadow: 0 0 0 1px var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
 		}
 	}
 }
@@ -407,7 +441,7 @@
 
 	.lzb-gutenberg-gallery-button-edit:hover,
 	.lzb-gutenberg-gallery-button-edit:focus {
-		color: #2279ea;
+		color: var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
 	}
 
 	.lzb-gutenberg-gallery-button-remove {
@@ -449,23 +483,38 @@
 		}
 	}
 
+	// The columns count comes from the `gallery` control, which either reads it
+	// from the control settings or measures the available width.
 	.lzb-gutenberg-gallery-item {
-		width: calc(12.5% - 10px);
+		width: calc(100% / var(--lzb-gallery-columns, 4) - 10px);
 		margin: 5px;
+		border-radius: 6px;
 
-		// width
-		@media (max-width: 1000px) {
-			width: calc(14.22% - 10px);
+		img {
+			border-radius: 6px;
 		}
-		@media (max-width: 900px) {
-			width: calc(16.66% - 10px);
-		}
-		@media (max-width: 800px) {
-			width: calc(25% - 10px);
+	}
+
+	// "+N" counter which replaces the images hidden from the preview.
+	.lzb-gutenberg-gallery-item-more {
+		background-color: #ececec;
+
+		> span {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 0 2px;
+			overflow: hidden;
+			color: #959595;
+			font-size: 13px;
+			font-weight: 500;
+			line-height: 1;
 		}
 
-		.lzb-inspector-controls & {
-			width: calc(25% - 10px);
+		.lzb-inspector-controls & > span {
+			font-size: 11px;
 		}
 	}
 
@@ -686,7 +735,7 @@
 
 	.lzb-gutenberg-repeater-btn-duplicate:hover,
 	.lzb-gutenberg-repeater-btn-duplicate:focus {
-		color: #2279ea;
+		color: var(--wp-components-color-accent, var(--wp-admin-theme-color, #3858e9));
 	}
 	.lzb-gutenberg-repeater-btn-remove:hover,
 	.lzb-gutenberg-repeater-btn-remove:focus {

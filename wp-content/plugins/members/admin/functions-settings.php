@@ -9,6 +9,9 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
+if (!defined('ABSPATH')) {
+    die('You are not allowed to call this page directly.');
+}
 
 # Register settings views.
 add_action( 'members_register_settings_views', 'members_register_default_settings_views', 5 );
@@ -34,6 +37,17 @@ function members_register_default_settings_views( $manager ) {
 			array(
 				'label'    => esc_html__( 'General', 'members' ),
 				'priority' => 0
+			)
+		)
+	);
+
+	// Register AI (MCP) view.
+	$manager->register_view(
+		new \Members\Admin\View_Ai(
+			'ai',
+			array(
+				'label'    => esc_html__( 'AI (MCP)', 'members' ),
+				'priority' => 90
 			)
 		)
 	);

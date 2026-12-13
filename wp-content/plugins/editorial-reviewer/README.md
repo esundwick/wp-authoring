@@ -5,7 +5,7 @@ A WordPress block-editor sidebar for human-led feedback on links and newsletter 
 ## Requirements and setup
 
 - WordPress 7.0+ and PHP 8.2+; tested in this playground on WordPress 7.1.5.
-- Activate Editorial Reviewer and AI Provider for OpenRouter, then connect your key under **Settings → Connectors**.
+- Activate Editorial Reviewer and AI Provider for OpenRouter, then enter the free-route key under **Settings → Connectors**. Use **Settings → OpenRouter Routing** to add a paid-route key or choose paid-first operation.
 - For native AI tools, activate the WordPress AI plugin and enable the desired features. The integration was tested against AI 1.5.0.
 - Set your team's starter policy under **Settings → Editorial Review**.
 
@@ -13,11 +13,11 @@ Open a post or page, save it once, open **Editorial Review**, and click **Review
 
 ## Provider rate limits are shown to editors
 
-**Provider rate limits are passed through to the editor.** When OpenRouter reports HTTP 429, the custom review endpoint retains that status and the sidebar displays this safe, actionable message:
+**The final provider rate limit is passed through to the editor.** When the final attempt returns HTTP 429, the custom review endpoint retains that status and the sidebar displays this safe, actionable message:
 
-> OpenRouter’s free models have reached a rate limit. Wait before trying again; no automatic retry was made.
+> OpenRouter has reached a rate limit. Wait before trying the review again.
 
-This is an upstream capacity/quota limit, not necessarily a broken connection or invalid key. The plugin does not bypass provider limits, retry automatically, or fall back to a paid model. Wait before requesting another review. Reviewing many blocks with native Editorial Notes can generate multiple provider requests.
+This is an upstream capacity or quota limit. When both routes are configured, the adapter can try the other route once. Wait before requesting another review if the limit persists. Reviewing many blocks with native Editorial Notes can generate multiple provider requests.
 
 “Passed through” means preserving the failure status and displaying an editor-facing explanation; raw provider response bodies, headers, and credentials are not forwarded. Native WordPress AI tools retain their own error presentation, so their messages may differ from this custom sidebar.
 
@@ -29,7 +29,7 @@ AI requests allow up to 45 seconds with a 10-second connection timeout and a 4,0
 
 ## Routing scope
 
-The adapter pins requests to `openrouter/free`, preserves caller prompts and schemas, and reuses Connectors authentication through the core WordPress AI Client. It covers this reviewer and 17 explicitly listed text-producing tools in `includes/ai-routing.php`, including native Editorial Notes, excerpts, translation, and image alt text.
+The adapter uses the selected OpenRouter routing order and preserves callers’ prompts and schemas. Free calls use the Connectors key with `openrouter/free`. Paid calls use the paid-route key with `openrouter/auto`. It covers this reviewer and 17 explicitly listed text-producing tools in `includes/ai-routing.php`, including native Editorial Notes, excerpts, translation, and image alt text.
 
 Image generation, speech, unknown future hooks, and arbitrary third-party plugins are outside this routing layer. The integration does not enable features or change their editorial workflows. Incomplete generations are rejected centrally, including plain-text rewrites.
 

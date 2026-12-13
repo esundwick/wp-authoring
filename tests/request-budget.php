@@ -1,7 +1,7 @@
 <?php
 require dirname(__DIR__).'/wp-load.php';
 require __DIR__.'/provider-fixture.php';
-require_once WP_PLUGIN_DIR.'/editorial-reviewer/includes/openrouter-free.php';
+require_once WP_PLUGIN_DIR.'/editorial-reviewer/includes/openrouter-model.php';
 function budget_check($ok,$label){if(!$ok){fwrite(STDERR,"FAIL $label\n");exit(1);}echo "PASS $label\n";}
 $model=editorial_reviewer_create_model();
 $options=new \WordPress\AiClient\Providers\Http\DTO\RequestOptions();

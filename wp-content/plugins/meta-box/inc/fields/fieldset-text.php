@@ -37,7 +37,7 @@ class RWMB_Fieldset_Text_Field extends RWMB_Input_Field {
 		return $out;
 	}
 
-	protected static function input_description( array $field ) : string {
+	protected static function input_description( array $field ): string {
 		return '';
 	}
 
@@ -67,11 +67,15 @@ class RWMB_Fieldset_Text_Field extends RWMB_Input_Field {
 	 * @return string
 	 */
 	public static function format_value( $field, $value, $args, $post_id ) {
+		// No saved value: get_value() returns an empty string.
+		if ( ! is_array( $value ) ) {
+			return '';
+		}
 		$output = '<table><thead><tr>';
 		foreach ( $field['options'] as $label ) {
-			$output .= "<th>$label</th>";
+			$output .= '<th>' . esc_html( $label ) . '</th>';
 		}
-		$output .= '</tr></thead></tbody>';
+		$output .= '</tr></thead><tbody>';
 
 		if ( ! $field['clone'] ) {
 			$output .= self::format_single_value( $field, $value, $args, $post_id );
@@ -97,7 +101,7 @@ class RWMB_Fieldset_Text_Field extends RWMB_Input_Field {
 	public static function format_single_value( $field, $value, $args, $post_id ) {
 		$output = '<tr>';
 		foreach ( $value as $subvalue ) {
-			$output .= "<td>$subvalue</td>";
+			$output .= '<td>' . esc_html( $subvalue ) . '</td>';
 		}
 		$output .= '</tr>';
 		return $output;

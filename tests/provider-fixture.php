@@ -5,6 +5,9 @@ function editorial_test_provider_setup(){
  \WordPress\AiClient\AiClient::defaultRegistry()->setProviderRequestAuthentication('openrouter',new \WordPress\AiClient\Providers\Http\DTO\ApiKeyRequestAuthentication('test-only-not-a-real-key'));
 }
 if(did_action('init'))editorial_test_provider_setup();else add_action('init','editorial_test_provider_setup',100);
+add_filter('pre_option_openrouter_playground_routing',static function(){
+ return $GLOBALS['editorial_test_routing']??[];
+});
 add_filter('pre_http_request',function($pre,$args,$url){
  if($url!=='https://openrouter.ai/api/v1/chat/completions')return new WP_Error('test_network_blocked','No network allowed during fixture tests.');
  {

@@ -5,21 +5,23 @@ defined( 'ABSPATH' ) || die;
  * The post field which allows users to select existing posts.
  */
 class RWMB_Post_Field extends RWMB_Object_Choice_Field {
+	public static function admin_enqueue_scripts( $field = null ): void {
+		parent::admin_enqueue_scripts( $field );
+
+		if ( 'select_advanced' === $field['field_type'] ) {
+			wp_enqueue_style( 'rwmb-object-thumbnail', RWMB_CSS_URL . 'object-thumbnail.css', [], RWMB_VER );
+			wp_style_add_data( 'rwmb-object-thumbnail', 'path', RWMB_CSS_DIR . 'object-thumbnail.css' );
+		}
+	}
+
 	public static function add_actions() {
 		add_action( 'wp_ajax_rwmb_get_posts', [ __CLASS__, 'ajax_get_posts' ] );
 		add_action( 'wp_ajax_nopriv_rwmb_get_posts', [ __CLASS__, 'ajax_get_posts' ] );
 	}
 
 	public static function ajax_get_posts() {
-		check_ajax_referer( 'query' );
-
 		$request = rwmb_request();
-
-		$field = $request->filter_post( 'field', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
-
-		// Required for 'choice_label' filter. See self::filter().
-		$field['clone']        = false;
-		$field['_original_id'] = $field['id'];
+		$field   = self::get_ajax_field();
 
 		// Search.
 		$field['query_args']['s'] = $request->filter_post( 'term' );
@@ -38,7 +40,7 @@ class RWMB_Post_Field extends RWMB_Object_Choice_Field {
 		$data = [ 'items' => $items ];
 
 		// More items for pagination.
-		$limit = (int) $field['query_args']['posts_per_page'];
+		$limit = (int) ( $field['query_args']['posts_per_page'] ?? -1 );
 		if ( -1 !== $limit && count( $items ) === $limit ) {
 			$data['more'] = true;
 		}
@@ -54,9 +56,10 @@ class RWMB_Post_Field extends RWMB_Object_Choice_Field {
 	 */
 	public static function normalize( $field ) {
 		$field = wp_parse_args( $field, [
-			'post_type'  => 'post',
-			'parent'     => false,
-			'query_args' => [],
+			'post_type'      => 'post',
+			'parent'         => false,
+			'query_args'     => [],
+			'show_thumbnail' => false,
 		] );
 
 		$field['post_type'] = (array) $field['post_type'];
@@ -95,15 +98,31 @@ class RWMB_Post_Field extends RWMB_Object_Choice_Field {
 			'posts_per_page' => $posts_per_page,
 		] );
 
+		if ( 'select_advanced' === $field['field_type'] ) {
+			$supports = false;
+			foreach ( $field['post_type'] as $pt ) {
+				if ( post_type_supports( $pt, 'thumbnail' ) ) {
+					$supports = true;
+					break;
+				}
+			}
+
+			$field['show_thumbnail']               = $supports;
+			$field['js_options']['show_thumbnail'] = $supports;
+		}
+
 		parent::set_ajax_params( $field );
 
 		return $field;
 	}
 
 	public static function query( $meta, array $field ): array {
+		$show_thumbnail = ! empty( $field['show_thumbnail'] );
+
 		$args = wp_parse_args( $field['query_args'], [
+			'search_columns'         => [ 'post_title' ],
 			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
+			'update_post_meta_cache' => $show_thumbnail,
 			'update_post_term_cache' => false,
 			'mb_field_id'            => $field['id'],
 		] );
@@ -118,66 +137,50 @@ class RWMB_Post_Field extends RWMB_Object_Choice_Field {
 
 		// Get from cache to prevent same queries.
 		$last_changed = wp_cache_get_last_changed( 'posts' );
-		$key          = md5( serialize( $args ) );
-		$cache_key    = "$key:$last_changed";
-		$options      = wp_cache_get( $cache_key, 'meta-box-post-field' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+		$key       = md5( serialize( $args ) );
+		$cache_key = "$key:$last_changed";
+		$options   = wp_cache_get( $cache_key, 'meta-box-post-field' );
 
 		if ( false !== $options ) {
 			return $options;
 		}
 
-		// Only search by title.
-		add_filter( 'posts_search', [ __CLASS__, 'search_by_title' ], 10, 2 );
 		$query = new WP_Query( $args );
-		remove_filter( 'posts_search', [ __CLASS__, 'search_by_title' ] );
+		$posts = $query->posts;
+
+		if ( $show_thumbnail ) {
+			$thumb_ids = array_filter( array_map( 'get_post_thumbnail_id', $posts ) );
+			if ( $thumb_ids ) {
+				_prime_post_caches( $thumb_ids, false, true );
+			}
+		}
 
 		$options = [];
-		foreach ( $query->posts as $post ) {
-			if ( ! current_user_can( 'read_post', $post ) ) {
+		foreach ( $posts as $post ) {
+			if ( ! current_user_can( 'read_post', $post->ID ) ) {
 				continue;
 			}
-			
-			$label                = $post->post_title ? $post->post_title : __( '(No title)', 'meta-box' );
-			$label                = self::filter( 'choice_label', $label, $field, $post );
-			$options[ $post->ID ] = [
+
+			$label = $post->post_title ? $post->post_title : __( '(No title)', 'meta-box' );
+			$label = self::filter( 'choice_label', $label, $field, $post );
+
+			$option = [
 				'value'  => $post->ID,
 				'label'  => $label,
 				'parent' => $post->post_parent,
 			];
+
+			if ( $show_thumbnail ) {
+				$option['thumbnail'] = get_the_post_thumbnail_url( $post, 'thumbnail' ) ?: '';
+			}
+
+			$options[ $post->ID ] = $option;
 		}
 
 		// Cache the query.
 		wp_cache_set( $cache_key, $options, 'meta-box-post-field' );
-
 		return $options;
-	}
-
-	/**
-	 * Only search posts by title.
-	 * WordPress searches by either title or content which is confused when users can't find their posts.
-	 *
-	 * @link https://developer.wordpress.org/reference/hooks/posts_search/
-	 */
-	public static function search_by_title( $search, $wp_query ) {
-		global $wpdb;
-		if ( empty( $search ) ) {
-			return $search;
-		}
-		$q      = $wp_query->query_vars;
-		$n      = ! empty( $q['exact'] ) ? '' : '%';
-		$search = [];
-		foreach ( (array) $q['search_terms'] as $term ) {
-			$term     = esc_sql( $wpdb->esc_like( $term ) );
-			$search[] = "($wpdb->posts.post_title LIKE '{$n}{$term}{$n}')";
-		}
-		if ( empty( $search ) ) {
-			return $search;
-		}
-		$search = ' AND (' . implode( ' AND ', $search ) . ') ';
-		if ( ! is_user_logged_in() ) {
-			$search .= " AND ($wpdb->posts.post_password = '') ";
-		}
-		return $search;
 	}
 
 	/**
@@ -211,6 +214,14 @@ class RWMB_Post_Field extends RWMB_Object_Choice_Field {
 		if ( empty( $value ) ) {
 			return '';
 		}
+
+		/**
+		 * Allow developers to change the value of the post. Used for WPML integration.
+		 * @var int|string $value The post ID.
+		 * @var array $field The field parameters.
+		 * @internal
+		 */
+		$value = apply_filters( '_rwmb_post_format_single_value', $value, $field );
 
 		$link = $args['link'] ?? 'view';
 		$text = get_the_title( $value );

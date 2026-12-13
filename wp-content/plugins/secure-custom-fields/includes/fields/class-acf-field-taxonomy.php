@@ -72,7 +72,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 				$key   = '';
 			}
 
-			if ( ! acf_verify_ajax( $nonce, $key ) ) {
+			if ( ! acf_verify_ajax( $nonce, $key, ! $conditional_logic, 'taxonomy' ) ) {
 				die();
 			}
 
@@ -344,6 +344,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 		 * Filters the field value before it is saved into the database.
 		 *
 		 * @since ACF 3.6
+		 * @since SCF 6.9.9 Submitted values that save terms keep the stored value when the user can't assign terms in the taxonomy.
 		 *
 		 * @param  mixed   $value   The value which will be saved in the database.
 		 * @param  integer $post_id The post_id of which the value will be saved.
@@ -351,6 +352,9 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 		 * @return mixed $value The modified value.
 		 */
 		public function update_value( $value, $post_id, $field ) {
+			if ( $field['save_terms'] && ! $this->can_assign_submitted_terms( $field['taxonomy'] ) ) {
+				return acf_get_metadata_by_field( _acf_get_stored_values_post_id( $post_id ), $field );
+			}
 
 			if ( is_array( $value ) ) {
 				$value = array_filter( $value );
@@ -390,6 +394,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 		 * This function will save any terms in the save_post_terms array
 		 *
 		 * @since   ACF 5.0.9
+		 * @since   SCF 6.9.9 Objects other than posts only keep terms in taxonomies registered for their object type.
 		 *
 		 * @param  mixed $post_id The ACF post ID to save to.
 		 * @return void
@@ -413,11 +418,61 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 
 				// Loop over taxonomies and save terms.
 				foreach ( $this->save_post_terms as $taxonomy => $term_ids ) {
-					wp_set_object_terms( $id, $term_ids, $taxonomy, false );
+					if ( $this->object_uses_taxonomy( $type, $id, $taxonomy ) ) {
+						wp_set_object_terms( $id, $term_ids, $taxonomy, false );
+					}
 				}
 
 				// Reset storage.
 				$this->save_post_terms = array();
+			}
+		}
+
+		/**
+		 * Checks whether the current user may assign terms in a taxonomy through submitted values.
+		 *
+		 * Values saved by code, and values submitted through a front-end form, aren't checked.
+		 *
+		 * @since SCF 6.9.9
+		 *
+		 * @param string $taxonomy The taxonomy.
+		 * @return boolean
+		 */
+		private function can_assign_submitted_terms( $taxonomy ) {
+			if ( ! acf_get_data( 'acf_saving_submitted_values' ) || ! empty( $GLOBALS['acf_form'] ) ) {
+				return true;
+			}
+
+			$taxonomy_object = get_taxonomy( $taxonomy );
+
+			return ! $taxonomy_object || current_user_can( $taxonomy_object->cap->assign_terms );
+		}
+
+		/**
+		 * Checks whether an object keeps terms of a taxonomy.
+		 *
+		 * Posts keep terms in any taxonomy. Other objects share the term relationships table with posts,
+		 * so they only keep terms in taxonomies registered for their object type.
+		 *
+		 * @since SCF 6.9.9
+		 *
+		 * @param string         $type     The object type, as returned by acf_decode_post_id().
+		 * @param integer|string $id       The object ID.
+		 * @param string         $taxonomy The taxonomy.
+		 * @return boolean
+		 */
+		private function object_uses_taxonomy( $type, $id, $taxonomy ) {
+			switch ( $type ) {
+				case 'post':
+					return true;
+				case 'user':
+				case 'comment':
+					return is_object_in_taxonomy( $type, $taxonomy );
+				case 'woo_order':
+					$order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : false;
+					return $order && is_object_in_taxonomy( $order->get_type(), $taxonomy );
+				default:
+					return false;
 			}
 		}
 
@@ -472,6 +527,8 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 			// force value to array
 			$field['value'] = acf_get_array( $field['value'] );
 
+			$nonce = wp_create_nonce( 'acf_field_' . $this->name . '_' . $field['key'] );
+
 			// vars
 			$div = array(
 				'class'           => 'acf-taxonomy-field',
@@ -479,7 +536,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 				'data-ftype'      => $field['field_type'],
 				'data-taxonomy'   => $field['taxonomy'],
 				'data-allow_null' => $field['allow_null'],
-				'data-nonce'      => wp_create_nonce( $field['key'] ),
+				'data-nonce'      => $nonce,
 			);
 			// get taxonomy
 			$taxonomy = get_taxonomy( $field['taxonomy'] );
@@ -501,11 +558,11 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 				if ( $field['field_type'] == 'select' ) {
 					$field['multiple'] = 0;
 
-					$this->render_field_select( $field );
+					$this->render_field_select( $field, $nonce );
 				} elseif ( $field['field_type'] == 'multi_select' ) {
 					$field['multiple'] = 1;
 
-					$this->render_field_select( $field );
+					$this->render_field_select( $field, $nonce );
 				} elseif ( $field['field_type'] == 'radio' ) {
 					$this->render_field_checkbox( $field );
 				} elseif ( $field['field_type'] == 'checkbox' ) {
@@ -526,12 +583,13 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 		 *
 		 * @param   $field - an array holding all the field's data
 		 */
-		function render_field_select( $field ) {
+		function render_field_select( $field, $nonce ) {
 
 			// Change Field into a select
 			$field['type']    = 'select';
 			$field['ui']      = 1;
 			$field['ajax']    = 1;
+			$field['nonce']   = $nonce;
 			$field['choices'] = array();
 
 			// value
@@ -576,7 +634,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 			);
 
 			// checkbox saves an array.
-			if ( $field['field_type'] == 'checkbox' ) {
+			if ( 'checkbox' === $field['field_type'] ) {
 				$field['name'] .= '[]';
 			}
 
@@ -601,9 +659,18 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 			$args = apply_filters( 'acf/fields/taxonomy/wp_list_categories/name=' . $field['_name'], $args, $field );
 			$args = apply_filters( 'acf/fields/taxonomy/wp_list_categories/key=' . $field['key'], $args, $field );
 
+			// Build UL attributes for accessibility and consistency.
+			$ul = array(
+				'class' => 'acf-checkbox-list acf-bl',
+				'role'  => 'radio' === $field['field_type'] ? 'radiogroup' : 'group',
+			);
+
+			if ( ! empty( $field['id'] ) ) {
+				$ul['aria-labelledby'] = $field['id'] . '-label';
+			}
 			?>
 			<div class="categorychecklist-holder">
-				<ul class="acf-checkbox-list acf-bl">
+				<ul <?php echo acf_esc_attrs( $ul ); ?>>
 					<?php wp_list_categories( $args ); ?>
 				</ul>
 			</div>
@@ -769,7 +836,7 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 				)
 			);
 
-			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'] ) ) {
+			if ( ! acf_verify_ajax( $args['nonce'], $args['field_key'], true, 'taxonomy' ) ) {
 				die();
 			}
 
@@ -952,6 +1019,99 @@ if ( ! class_exists( 'acf_field_taxonomy' ) ) :
 			}
 
 			return $links;
+		}
+
+		/**
+		 * Returns an array of JSON-LD Property output types that are supported by this field type.
+		 *
+		 * @since 6.8
+		 *
+		 * @return string[]
+		 */
+		public function get_jsonld_output_types(): array {
+			return array( 'DefinedTerm', 'Text' );
+		}
+
+		/**
+		 * Formats the field value for JSON-LD output.
+		 *
+		 * @since 6.8.0
+		 *
+		 * @param mixed          $value   The value of the field.
+		 * @param integer|string $post_id The ID of the post.
+		 * @param array          $field   The field array.
+		 * @return mixed
+		 */
+		public function format_value_for_jsonld( $value, $post_id, $field ) {
+			if ( empty( $value ) ) {
+				return null;
+			}
+
+			// Get output format with fallback.
+			$output_format = $field['schema_output_format'] ?? '';
+			if ( empty( $output_format ) ) {
+				$property      = $field['schema_property'] ?? '';
+				$output_format = \SCF\AI\GEO\Schema::get_default_output_format( $this->name, $property );
+			}
+
+			// Default to Text if no format determined.
+			if ( empty( $output_format ) ) {
+				$output_format = 'Text';
+			}
+
+			// Force value to array for consistent processing.
+			$value = acf_get_array( $value );
+
+			// Get term objects.
+			$terms = $this->get_terms( $value, $field['taxonomy'] );
+
+			if ( empty( $terms ) ) {
+				return null;
+			}
+
+			// Format based on output format.
+			$formatted = array();
+			foreach ( $terms as $term ) {
+				if ( ! $term instanceof \WP_Term ) {
+					continue;
+				}
+
+				if ( 'Text' === $output_format ) {
+					$formatted[] = $term->name;
+				} else {
+					// DefinedTerm format.
+					$term_data = array(
+						'@type' => 'DefinedTerm',
+						'name'  => $term->name,
+					);
+
+					// Add term URL if available.
+					$term_link = get_term_link( $term );
+					if ( ! is_wp_error( $term_link ) ) {
+						$term_data['url'] = $term_link;
+					}
+
+					// Add term ID as identifier.
+					$term_data['identifier'] = (string) $term->term_id;
+
+					$formatted[] = $term_data;
+				}
+			}
+
+			if ( empty( $formatted ) ) {
+				return null;
+			}
+
+			// Return single value for single-value field types.
+			// Radio is always single. Select is single unless multiple is enabled.
+			$is_single = 'radio' === $field['field_type'] ||
+				( 'select' === $field['field_type'] && empty( $field['multiple'] ) );
+
+			if ( $is_single ) {
+				return $formatted[0];
+			}
+
+			return $formatted;
 		}
 	}
 

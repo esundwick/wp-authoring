@@ -60,13 +60,18 @@ function su_shortcode_lightbox($atts = null, $content = null)
 		'lightbox'
 	);
 
+	// Never expose Magnific Popup's AJAX mode to shortcode authors.
+	if ( ! in_array( $atts['type'], array( 'iframe', 'image', 'inline' ), true ) ) {
+		return su_error_message('Lightbox', __('please specify correct content type', 'shortcodes-ultimate'));
+	}
+
 	if ( !$atts['src'] ) {
 		return su_error_message('Lightbox', __('please specify correct source', 'shortcodes-ultimate'));
 	}
 
 	$atts['src'] = su_do_attribute($atts['src'], true);
 
-	if (strpos(strtolower($atts['src']), 'javascript') !== false) {
+	if ( ! preg_match( '/^(\.|#|https?:\/\/)/', $atts['src'] ) ) {
 		return su_error_message('Lightbox', __('please specify correct source', 'shortcodes-ultimate'));
 	}
 

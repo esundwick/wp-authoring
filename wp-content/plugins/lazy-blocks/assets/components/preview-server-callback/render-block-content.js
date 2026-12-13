@@ -3,25 +3,28 @@
  */
 import './editor.scss';
 
+import {
+	InnerBlocks,
+	useBlockProps,
+	useInnerBlocksProps,
+} from '@wordpress/block-editor';
+import { useSelect } from '@wordpress/data';
+import { useEffect, useState } from '@wordpress/element';
+import { applyFilters } from '@wordpress/hooks';
+import { __, sprintf } from '@wordpress/i18n';
 /**
  * External dependencies.
  */
-import HTMLReactParser, { domToReact } from 'html-react-parser';
+import HTMLReactParser, {
+	attributesToProps,
+	domToReact,
+} from 'html-react-parser';
 import json5 from 'json5';
-
 /**
  * WordPress dependencies.
  */
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { isEqual } from 'lodash';
-import { __, sprintf } from '@wordpress/i18n';
-import { useState, useEffect } from '@wordpress/element';
-import { useSelect } from '@wordpress/data';
-import {
-	InnerBlocks,
-	useInnerBlocksProps,
-	useBlockProps,
-} from '@wordpress/block-editor';
 
 const CONVERT_ATTRIBUTES = {
 	classname: 'className',
@@ -88,7 +91,7 @@ function prepareAttributes(attrs) {
 			if (firstChar === '[' || firstChar === '{') {
 				try {
 					newAttrs[name] = json5.parse(newAttrs[name]);
-				} catch (e) {
+				} catch (_e) {
 					delete newAttrs[name];
 				}
 			} else {
@@ -111,22 +114,7 @@ function prepareAttributes(attrs) {
 
 			// Convert string style attribute to React style object.
 		} else if (name === 'style' && typeof newAttrs[name] === 'string') {
-			const styleObj = {};
-			newAttrs[name].split(';').forEach((declaration) => {
-				const [property, value] = declaration
-					.split(':')
-					.map((s) => s.trim());
-
-				if (property && value) {
-					// Convert kebab-case to camelCase
-					const camelProperty = property.replace(
-						/-([a-z])/g,
-						(match, letter) => letter.toUpperCase()
-					);
-					styleObj[camelProperty] = value;
-				}
-			});
-			newAttrs[name] = styleObj;
+			newAttrs[name] = attributesToProps({ style: newAttrs[name] }).style;
 		}
 	});
 
@@ -173,6 +161,23 @@ export default function RenderBlockContent({
 
 		const options = {
 			replace(domNode) {
+				// Allow 3rd-party code to replace custom components in the block markup.
+				const customNode = applyFilters(
+					'lzb.editor.PreviewServerCallback.replaceNode',
+					null,
+					domNode,
+					{
+						props,
+						parserOptions: options,
+						domToReact,
+						prepareAttributes,
+					}
+				);
+
+				if (customNode) {
+					return customNode;
+				}
+
 				// Replace the `innerblocks` component to proper output.
 				if (
 					domNode.name === 'InnerBlocks' ||

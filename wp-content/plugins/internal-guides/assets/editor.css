@@ -1,0 +1,5 @@
+/* A guide has one explicit Save action. Autosave remains available for recovery. */
+.post-type-internal_guide .editor-post-save-draft,
+.post-type-internal_guide .editor-post-switch-to-draft {
+    display: none;
+}
