@@ -10,6 +10,9 @@
 
 namespace ReactPress\Admin;
 
+if (!defined('ABSPATH')) {
+  exit;
+}
 
 class Utils {
 
@@ -49,7 +52,7 @@ class Utils {
    */
   public static function app_path(string $appname, $relative_to_home_path = false): string {
     $apppath = escapeshellcmd(REPR_APPS_PATH . "/{$appname}");
-    $document_root = $_SERVER['DOCUMENT_ROOT'] ?? rtrim(ABSPATH,  '/');
+    $document_root = isset($_SERVER['DOCUMENT_ROOT']) ? sanitize_text_field(wp_unslash($_SERVER['DOCUMENT_ROOT'])) : rtrim(ABSPATH,  '/');
 
     if ($relative_to_home_path) {
       return explode($document_root, $apppath)[1];
@@ -111,13 +114,22 @@ class Utils {
    * @param string $permalink
    */
   public static function set_public_url_for_dev_server(string $appname, string $permalink) {
-    $apppath = Utils::app_path($appname);
     // We need the relative path, that we can deploy our
     // build app to another server later.
     $relative_apppath = Utils::app_path($appname, true);
     $relative_apppath = $relative_apppath ? $relative_apppath : "/wp-content/reactpress/apps/{$appname}/";
     $relative_link = wp_make_link_relative($permalink);
+    if (preg_match("/[\"'\\\\\r\n]/", $relative_link)) {
+      return 0;
+    }
+    $apppath = self::confined_app_path($appname);
+    if ($apppath === '') {
+      return 0;
+    }
     $path_package_json = "{$apppath}/package.json";
+    if (!is_file($path_package_json)) {
+      return 0;
+    }
     $package_json_contents = file_get_contents($path_package_json);
     $search = "\"react-scripts start\"";
     $replace = REPR_IS_WINDOWS ? "\"set PUBLIC_URL={$relative_link}&&react-scripts build\"" : "\"PUBLIC_URL=/{$relative_link} react-scripts start\"";
@@ -144,13 +156,22 @@ class Utils {
    * @param string $permalink
    */
   public static function unset_public_url_for_dev_server(string $appname, string $permalink) {
-    $apppath = Utils::app_path($appname);
     // We need the relative path, that we can deploy our
     // build app to another server later.
     $relative_apppath = Utils::app_path($appname, true);
     $relative_apppath = $relative_apppath ? $relative_apppath : "/wp-content/reactpress/apps/{$appname}/";
     $relative_link = wp_make_link_relative($permalink);
+    if (preg_match("/[\"'\\\\\r\n]/", $relative_link)) {
+      return 0;
+    }
+    $apppath = self::confined_app_path($appname);
+    if ($apppath === '') {
+      return 0;
+    }
     $path_package_json = "{$apppath}/package.json";
+    if (!is_file($path_package_json)) {
+      return 0;
+    }
     $package_json_contents = file_get_contents($path_package_json);
     $replace = "\"react-scripts start\"";
     $search = REPR_IS_WINDOWS ? "\"set PUBLIC_URL={$relative_link}&&react-scripts build\"" : "\"PUBLIC_URL=/{$relative_link} react-scripts start\"";
@@ -242,7 +263,7 @@ class Utils {
     // combine apps from directory and from settings to get a complete list
     // even when the user deletes an app from the directory
     $appnames_from_opts = array_map(fn ($el) => $el['appname'], $app_options);
-    $appnames = array_unique(array_merge($appnames_from_opts, $appnames_from_dir));
+    $appnames = array_values(array_unique(array_merge($appnames_from_opts, $appnames_from_dir)));
 
     $apps = array_map(function ($el) use ($app_options) {
       //# get app option (in a complicated way?)
@@ -336,5 +357,29 @@ class Utils {
       'pageIds' => $el['pageIds']
     ], $app_list);
     update_option('repr_apps', $app_list_option);
+  }
+
+  /**
+   * Absolute app directory inside REPR_APPS_PATH, or '' if $appname escapes it.
+   */
+  private static function confined_app_path(string $appname): string {
+    $appname = sanitize_file_name($appname);
+    if ($appname === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/', $appname)) {
+      return '';
+    }
+    $base = realpath(REPR_APPS_PATH);
+    if ($base === false) {
+      return '';
+    }
+    $dir = realpath($base . DIRECTORY_SEPARATOR . $appname);
+    if ($dir === false || !is_dir($dir)) {
+      return '';
+    }
+    $base_prefix = rtrim(str_replace('\\', '/', $base), '/') . '/';
+    $dir_prefix = rtrim(str_replace('\\', '/', $dir), '/') . '/';
+    if (!str_starts_with($dir_prefix, $base_prefix)) {
+      return '';
+    }
+    return $dir;
   }
 }

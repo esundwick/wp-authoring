@@ -7,12 +7,12 @@
  * @package   MembersBlockPermissions
  * @author    The MemberPress Team 
  * @copyright 2019, The MemberPress Team
- * @link      https://members-plugin.com/-block-permissions
+ * @link      https://members-plugin.com/
  * @license   https://www.gnu.org/licenses/gpl-2.0.html GPL-2.0-or-later
  */
-
 namespace Members\BlockPermissions;
 
+defined('ABSPATH') || exit;
 use WP_User;
 
 /**
@@ -46,13 +46,6 @@ class Block {
 	 */
 	public function renderBlock( $content, $block ) {
 
-		// Check if we have nested blocks (e.g. columns)
-		if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-			foreach ( $block['innerBlocks'] as $inner_block ) {
-				$this->renderBlock( $content, $inner_block );
-			}
-		}
-
 		// Bail if we're in the admin or there are no block attributes.
 		if ( is_admin() || ! isset( $block['attrs'] ) ) {
 			return $content;
@@ -70,6 +63,11 @@ class Block {
 
 		// Gets the permissions type.
 		$type = $block['attrs']['blockPermissionsType'];
+
+		// These types show the block to some visitors and not others.
+		if ( in_array( $type, [ 'user-status', 'role', 'cap' ], true ) && function_exists( 'members_do_not_cache_page' ) ) {
+			members_do_not_cache_page( 'block_permissions' );
+		}
 
 		// Assume that we will render this block by default.
 		$maybe_render = true;
@@ -108,6 +106,9 @@ class Block {
 			$message,
 			$block
 		);
+
+		// Block attributes are stored by post authors, so don't trust their type.
+		$message = is_scalar( $message ) ? (string) $message : '';
 
 		// Check if there's an error message and use it if so.
 		if ( $message ) {
@@ -266,10 +267,13 @@ class Block {
 
 		$condition = $block['attrs']['blockPermissionsCondition'];
 
+		// A non-string cap (stored outside the editor) is one nobody has, rather than a fatal error.
+		$has_cap = is_string( $cap ) && current_user_can( $cap );
+
 		if ( '=' === $condition ) {
-			$maybe_render = current_user_can( $cap );
+			$maybe_render = $has_cap;
 		} elseif ( '!=' === $condition ) {
-			$maybe_render = ! current_user_can( $cap );
+			$maybe_render = ! $has_cap;
 		}
 
 		return $maybe_render;

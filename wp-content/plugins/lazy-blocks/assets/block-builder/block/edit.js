@@ -1,31 +1,32 @@
 /**
  * WordPress dependencies.
  */
-import { __ } from '@wordpress/i18n';
-import { useState } from '@wordpress/element';
-import { useSelect, useDispatch } from '@wordpress/data';
-import { Spinner, PanelBody } from '@wordpress/components';
-import { InspectorControls } from '@wordpress/block-editor';
-import { useEntityProp } from '@wordpress/core-data';
 
+import { InspectorControls } from '@wordpress/block-editor';
+import { PanelBody, Spinner } from '@wordpress/components';
+import { useEntityProp } from '@wordpress/core-data';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { useState } from '@wordpress/element';
+import { applyFilters } from '@wordpress/hooks';
+import { __ } from '@wordpress/i18n';
+import DocumentTabs from '../../components/document-tabs';
+import PreviewErrorBoundary from '../../components/preview-error-boundary';
 /**
  * Internal dependencies.
  */
 import ProNotice from '../../components/pro-notice';
-import DocumentTabs from '../../components/document-tabs';
 import StyleProviderWrapper from '../../components/select/style-provider';
-import TitleSettings from '../boxes/title';
+import CustomCodeSettings from '../boxes/code';
+import CodePreview from '../boxes/code-preview';
+import ConditionSettings from '../boxes/condition';
+import ControlsSettings from '../boxes/controls';
 import GeneralSettings from '../boxes/general';
+import SelectedControlSettings from '../boxes/selected-control-settings';
 import StyleVariationsSettings from '../boxes/style-variations';
 import SupportsSettings from '../boxes/supports';
 import SupportsGhostKitSettings from '../boxes/supports-ghost-kit';
-import ConditionSettings from '../boxes/condition';
-import ControlsSettings from '../boxes/controls';
-import SelectedControlSettings from '../boxes/selected-control-settings';
-import CustomCodeSettings from '../boxes/code';
-import CodePreview from '../boxes/code-preview';
+import TitleSettings from '../boxes/title';
 import Wizard from '../boxes/wizard';
-import PreviewErrorBoundary from '../../components/preview-error-boundary';
 
 import '../../components/tab-panel';
 
@@ -33,10 +34,8 @@ export default function BlockBuilder() {
 	const [codeContext, setCodeContext] = useState('frontend');
 	const [setupWizardClosed, setSetupWizardClosed] = useState(false);
 
-	const { blockData } = useSelect(
-		(select) => ({
-			blockData: select('lazy-blocks/block-data').getBlockData(),
-		}),
+	const blockData = useSelect(
+		(select) => select('lazy-blocks/block-data').getBlockData(),
 		[]
 	);
 
@@ -72,6 +71,44 @@ export default function BlockBuilder() {
 		return <Wizard onClose={() => setSetupWizardClosed(true)} />;
 	}
 
+	// Define default panels
+	const defaultPanels = [
+		{
+			name: 'style-variations',
+			title: __('Style Variations', 'lazy-blocks'),
+			component: StyleVariationsSettings,
+			initialOpen: false,
+		},
+		{
+			name: 'supports',
+			title: __('Supports', 'lazy-blocks'),
+			component: SupportsSettings,
+			initialOpen: false,
+			// SupportsSettings renders its own ToolsPanel.
+			hasPanelBody: false,
+		},
+		{
+			name: 'supports-ghost-kit',
+			title: __('Supports Ghost Kit', 'lazy-blocks'),
+			component: SupportsGhostKitSettings,
+			initialOpen: false,
+			// SupportsGhostKitSettings renders its own ToolsPanel.
+			hasPanelBody: false,
+		},
+		{
+			name: 'condition',
+			title: __('Condition', 'lazy-blocks'),
+			component: ConditionSettings,
+			initialOpen: false,
+		},
+	];
+
+	// Apply filters to allow extensions
+	const panels = applyFilters('lzb.constructor.panels', defaultPanels, {
+		blockData,
+		updateBlockData,
+	});
+
 	return (
 		<>
 			<InspectorControls>
@@ -89,49 +126,33 @@ export default function BlockBuilder() {
 									data={blockData}
 									updateData={updateBlockData}
 								/>
+								{panels.map((panel) => {
+									const PanelComponent = panel.component;
+
+									if (panel.hasPanelBody === false) {
+										return (
+											<PanelComponent
+												key={panel.name}
+												data={blockData}
+												updateData={updateBlockData}
+											/>
+										);
+									}
+
+									return (
+										<PanelBody
+											key={panel.name}
+											title={panel.title}
+											initialOpen={panel.initialOpen}
+										>
+											<PanelComponent
+												data={blockData}
+												updateData={updateBlockData}
+											/>
+										</PanelBody>
+									);
+								})}
 								<ProNotice />
-								<PanelBody
-									title={__(
-										'Style Variations',
-										'lazy-blocks'
-									)}
-									initialOpen={false}
-								>
-									<StyleVariationsSettings
-										data={blockData}
-										updateData={updateBlockData}
-									/>
-								</PanelBody>
-								<PanelBody
-									title={__('Supports', 'lazy-blocks')}
-									initialOpen={false}
-								>
-									<SupportsSettings
-										data={blockData}
-										updateData={updateBlockData}
-									/>
-								</PanelBody>
-								<PanelBody
-									title={__(
-										'Supports Ghost Kit',
-										'lazy-blocks'
-									)}
-									initialOpen={false}
-								>
-									<SupportsGhostKitSettings
-										data={blockData}
-										updateData={updateBlockData}
-									/>
-								</PanelBody>
-								<PanelBody
-									title={__('Condition', 'lazy-blocks')}
-									initialOpen={false}
-								>
-									<ConditionSettings
-										data={blockData}
-										updateData={updateBlockData}
-									/>
-								</PanelBody>
 							</>
 						);
 					}}

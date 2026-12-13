@@ -1,6 +1,5 @@
 <?php
 
-
 /**
  * The admin-specific functionality of the plugin.
  *
@@ -23,6 +22,10 @@
  */
 
 namespace ReactPress\Admin;
+
+if (!defined('ABSPATH')) {
+	exit;
+}
 
 use ReactPress\Admin\Controller;
 use ReactPress\Includes\Activator;
@@ -68,9 +71,10 @@ class Admin {
 	public function enqueue_styles() {
 
 		$valid_pages = ['reactpress'];
-		$page = sanitize_title($_REQUEST['page'] ?? "");
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only compares the admin page slug, no data is processed.
+		$page = isset($_REQUEST['page']) ? sanitize_title(wp_unslash($_REQUEST['page'])) : '';
 
-		if (in_array($page, $valid_pages)) {
+		if (in_array($page, $valid_pages, true) && current_user_can('manage_options')) {
 			wp_enqueue_style($this->plugin_name, plugin_dir_url(__FILE__) . 'css/reactpress-admin.css', array(), $this->version, 'all');
 		}
 	}
@@ -83,9 +87,10 @@ class Admin {
 	public function enqueue_scripts() {
 
 		$valid_pages = ['reactpress'];
-		$page = sanitize_title($_REQUEST['page'] ?? "");
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only compares the admin page slug, no data is processed.
+		$page = isset($_REQUEST['page']) ? sanitize_title(wp_unslash($_REQUEST['page'])) : '';
 
-		if (in_array($page, $valid_pages)) {
+		if (in_array($page, $valid_pages, true) && current_user_can('manage_options')) {
 
 			// We need to load jquery and enable wp_localize_script.
 			// Please don't ask me why!
@@ -93,6 +98,7 @@ class Admin {
 
 			wp_localize_script($this->plugin_name, "rp", array(
 				'ajaxurl' => admin_url('admin-ajax.php'),
+				'ajaxNonce' => wp_create_nonce('repr_admin_ajax_request'),
 				'adminurl' => admin_url(),
 				'api' => [
 					'nonce' => wp_create_nonce('wp_rest'),
@@ -136,7 +142,7 @@ class Admin {
 
 			// Load css files.
 			foreach ($css_files as $index => $css_file) {
-				wp_enqueue_style('react-plugin-' . $index, $react_app_build . $css_file);
+				wp_enqueue_style('react-plugin-' . $index, $react_app_build . $css_file, array(), $this->version);
 			}
 
 			// Load js files.
@@ -176,7 +182,7 @@ class Admin {
 			$pageIds = array_map(fn ($el) => $el['pageIds'], $repr_apps);
 			$valid_pages = array_merge(...$pageIds);
 			if (in_array($post->ID, $valid_pages)) {
-				$states['reactpress'] = __('ReactPress', 'text-domain');
+				$states['reactpress'] = __('ReactPress', 'reactpress');
 			}
 		}
 		return $states;
@@ -191,8 +197,8 @@ class Admin {
 	 */
 	public function repr_add_page_template($templates) {
 		// Use relative paths for the templates and then resolve them at runtime.
-		$templates['templates/empty-react-page-template.php'] = __('ReactPress Canvas', 'text-domain');
-		$templates['templates/react-page-template.php'] = __('ReactPress Full Width', 'text-domain');
+		$templates['templates/empty-react-page-template.php'] = __('ReactPress Canvas', 'reactpress');
+		$templates['templates/react-page-template.php'] = __('ReactPress Full Width', 'reactpress');
 
 		return $templates;
 	}
@@ -206,19 +212,40 @@ class Admin {
 		}
 	}
 
+	/**
+	 * Handles all request from the admin frontend.
+	 * All request must be of type POST, because the WordPress action
+	 * 'wp_ajax_repr_admin_ajax_request' requires it.
+	 *
+	 * @since 1.0.0
+	 */
 	public function repr_handle_admin_ajax_request() {
-		/**
-		 * Handles all request from the admin frontend.
-		 * All request must be of type POST, because the WordPress action
-		 * 'wp_ajax_repr_admin_ajax_request' requires it.
-		 *
-		 * @since 1.0.0
-		 */
-		$appname = strtolower(sanitize_file_name($_POST['appname'] ?? ''));
-		$pageId = intval(sanitize_key($_POST['pageId'] ?? ''));
-		$page_title = sanitize_title($_POST['page_title'] ?? '');
-		$permalink = sanitize_url($_POST['permalink'] ?? '');
-		$param = sanitize_file_name($_REQUEST['param'] ?? "");
+		if (!current_user_can('manage_options')) {
+			wp_send_json([
+				'status' => 0,
+				'message' => __('Sorry, you are not allowed to do that.', 'reactpress'),
+			], 403);
+		}
+
+		if (!check_ajax_referer('repr_admin_ajax_request', '_ajax_nonce', false)) {
+			wp_send_json([
+				'status' => 0,
+				'message' => __('Invalid security token.', 'reactpress'),
+			], 403);
+		}
+
+		$appname = isset($_POST['appname']) && is_string($_POST['appname']) ? sanitize_file_name(wp_unslash($_POST['appname'])) : '';
+		$pageId = isset($_POST['pageId']) && is_scalar($_POST['pageId']) ? absint(wp_unslash($_POST['pageId'])) : 0;
+		$page_title = isset($_POST['page_title']) && is_string($_POST['page_title']) ? sanitize_title(wp_unslash($_POST['page_title'])) : '';
+		$permalink = isset($_POST['permalink']) && is_string($_POST['permalink']) ? esc_url_raw(wp_unslash($_POST['permalink'])) : '';
+		$param = isset($_POST['param']) && is_string($_POST['param']) ? sanitize_key(wp_unslash($_POST['param'])) : '';
+
+		if ($appname !== '' && (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/', $appname) || str_contains($appname, '..'))) {
+			wp_send_json([
+				'status' => 0,
+				'message' => __('Invalid app name.', 'reactpress'),
+			]);
+		}
 
 		try {
 			if (!empty($param)) {
@@ -242,14 +269,11 @@ class Admin {
 				}
 			}
 		} catch (\Exception $e) {
-			echo (wp_json_encode([
+			repr_log($e);
+			echo wp_json_encode([
 				'status' => 0,
-				'message' => $e->getMessage(),
-				'code' => $e->getCode(), // User-defined Exception code
-				'filename' => $e->getFile(), // Source filename
-				'line' => $e->getLine(), // Source line
-				'trace' => $e->getTraceAsString(), // Formated string of trace
-			]));
+				'message' => __('Something went wrong.', 'reactpress'),
+			]);
 		} finally {
 			wp_die();
 		}
@@ -266,6 +290,7 @@ class Admin {
 	 */
 	public function does_pageslug_exist(string $pageslug) {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Prepared slug lookup, result must not be cached.
 		return !empty($wpdb->get_row(
 			$wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "posts WHERE post_name = %s", $pageslug)
 		));
@@ -281,6 +306,7 @@ class Admin {
 	public function update_react_page_slug(string $oldSlug, string $newSlug) {
 		global $wpdb;
 		// check if post_name (which is the slug and should be unique) exist
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Prepared slug lookup, result must not be cached.
 		$get_data = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT `ID`, `post_content` FROM " . $wpdb->prefix . "posts WHERE post_name = %s",
@@ -324,12 +350,13 @@ function repr_delete_directory(string $dirname): bool {
 	while ($file = readdir($dir_handle)) {
 		if ($file != "." && $file != "..") {
 			if (!is_dir($dirname . "/" . $file))
-				unlink($dirname . "/" . $file);
+				wp_delete_file($dirname . "/" . $file);
 			else
 				repr_delete_directory($dirname . '/' . $file);
 		}
 	}
 	closedir($dir_handle);
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Removing an emptied app directory inside wp-content/reactpress.
 	return rmdir($dirname);
 }
 

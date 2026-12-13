@@ -1,22 +1,32 @@
 /**
  * External dependencies
  */
-import classnames from 'classnames/dedupe';
 
+import {
+	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
+	__experimentalToggleGroupControl,
+	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
+	__experimentalToggleGroupControlOption,
+	Button,
+	DatePicker,
+	Dropdown,
+	PanelBody,
+	ToggleGroupControl as StableToggleGroupControl,
+	ToggleGroupControlOption as StableToggleGroupControlOption,
+	TimePicker,
+} from '@wordpress/components';
+import { dateI18n, getSettings } from '@wordpress/date';
+import { addFilter } from '@wordpress/hooks';
 /**
  * WordPress dependencies.
  */
 import { __ } from '@wordpress/i18n';
-import { addFilter } from '@wordpress/hooks';
-import { getSettings, dateI18n } from '@wordpress/date';
-import {
-	Dropdown,
-	PanelBody,
-	ButtonGroup,
-	Button,
-	DatePicker,
-	TimePicker,
-} from '@wordpress/components';
+import classnames from 'classnames/dedupe';
+
+const ToggleGroupControl =
+	StableToggleGroupControl || __experimentalToggleGroupControl;
+const ToggleGroupControlOption =
+	StableToggleGroupControlOption || __experimentalToggleGroupControlOption;
 
 /**
  * Internal dependencies.
@@ -250,52 +260,29 @@ addFilter(
 
 		return (
 			<PanelBody>
-				<ButtonGroup>
-					<Button
-						size="small"
-						isPrimary={/date/.test(dateTimePicker)}
-						isPressed={/date/.test(dateTimePicker)}
-						onClick={() => {
-							let result = 'date';
-
-							if (dateTimePicker === 'date_time') {
-								result = 'time';
-							} else if (dateTimePicker === 'date') {
-								result = 'date';
-							} else if (dateTimePicker === 'time') {
-								result = 'date_time';
-							}
-
-							updateData({
-								date_time_picker: result,
-							});
-						}}
-					>
-						{__('Date', 'lazy-blocks')}
-					</Button>
-					<Button
-						size="small"
-						isPrimary={/time/.test(dateTimePicker)}
-						isPressed={/time/.test(dateTimePicker)}
-						onClick={() => {
-							let result = 'time';
-
-							if (dateTimePicker === 'date_time') {
-								result = 'date';
-							} else if (dateTimePicker === 'time') {
-								result = 'time';
-							} else if (dateTimePicker === 'date') {
-								result = 'date_time';
-							}
-
-							updateData({
-								date_time_picker: result,
-							});
-						}}
-					>
-						{__('Time', 'lazy-blocks')}
-					</Button>
-				</ButtonGroup>
+				<ToggleGroupControl
+					value={dateTimePicker}
+					onChange={(value) => {
+						updateData({
+							date_time_picker: value,
+						});
+					}}
+					className="lzb-date-time-picker-mode-control"
+					isBlock
+				>
+					<ToggleGroupControlOption
+						value="date"
+						label={__('Date', 'lazy-blocks')}
+					/>
+					<ToggleGroupControlOption
+						value="date_time"
+						label={__('Date & Time', 'lazy-blocks')}
+					/>
+					<ToggleGroupControlOption
+						value="time"
+						label={__('Time', 'lazy-blocks')}
+					/>
+				</ToggleGroupControl>
 			</PanelBody>
 		);
 	}

@@ -9,9 +9,9 @@
  * @link       https://members-plugin.com/
  * @license    http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  */
-
 namespace Members;
 
+defined('ABSPATH') || exit;
 /**
  * Login form widget class.
  *
@@ -85,8 +85,6 @@ class Widget_Login extends \WP_Widget {
 	 * @return void
 	 */
 	function widget( $sidebar, $instance ) {
-		global $user_identity, $user_ID;
-
 		$instance = wp_parse_args( $instance, $this->defaults );
 
 		// Set up the arguments for wp_login_form().
@@ -108,9 +106,6 @@ class Widget_Login extends \WP_Widget {
 			'echo'           => false,
 		);
 
-		if ( ! empty( $instance['redirect'] ) )
-			$args['redirect'] = esc_url( $instance['redirect'] );
-
 		// Get the logged in/out text.
 		$logged_in_text  = apply_filters( 'widget_text', $instance['logged_in_text'] );
 		$logged_out_text = apply_filters( 'widget_text', $instance['logged_out_text'] );
@@ -122,12 +117,12 @@ class Widget_Login extends \WP_Widget {
 		if ( $instance['title'] )
 			echo $sidebar['before_title'] . apply_filters( 'widget_title',  $instance['title'], $instance, $this->id_base ) . $sidebar['after_title'];
 
+		// Show avatar if enabled.
+		if ( ! empty( $instance['show_avatar'] ) )
+			echo get_avatar( get_current_user_id() );
+
 		// If the current user is logged in.
 		if ( is_user_logged_in() ) {
-
-			// Show avatar if enabled.
-			if ( ! empty( $instance['show_avatar'] ) )
-				echo get_avatar( $user_ID );
 
 			// Show logged in text if any is written.
 			if ( $logged_in_text )
@@ -137,16 +132,20 @@ class Widget_Login extends \WP_Widget {
 		// If the current user is not logged in.
 		else {
 
-			// Show avatar if enabled.
-			if ( ! empty( $instance['show_avatar'] ) )
-				echo get_avatar( $user_ID );
-
 			// Show logged out text if any is written.
 			if ( $logged_out_text )
 				echo do_shortcode( shortcode_unautop( wpautop( $logged_out_text ) ) );
 
+			// Let two-factor and CAPTCHA plugins hook into this form like they do on wp-login.php.
+			members_login_form_enqueue_scripts();
+
+			// Send failed logins back to this page with an error, like the login form shortcode.
+			add_filter( 'login_form_bottom', 'members_login_form_bottom' );
+
 			// Output the login form.
 			echo '<div class="members-login-form">' . wp_login_form( $args ) . '</div>';
+
+			remove_filter( 'login_form_bottom', 'members_login_form_bottom' );
 		}
 
 		// Close the theme's widget wrapper.

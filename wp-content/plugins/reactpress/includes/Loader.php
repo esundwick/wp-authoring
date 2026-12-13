@@ -24,6 +24,10 @@
 
 namespace ReactPress\Includes;
 
+if (!defined('ABSPATH')) {
+	exit;
+}
+
 class Loader {
 
 	/**

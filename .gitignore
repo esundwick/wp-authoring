@@ -5,3 +5,9 @@ wp-content/database/.ht.sqlite
 .local/
 .superpowers/
 wp-config-local.php
+
+# Generated local WordPress / Studio runtime files.
+/wp-content/debug.log
+/wp-content/upgrade/
+/wp-content/upgrade-temp-backup/
+/wp-content/mu-plugins/99-studio-loader.php

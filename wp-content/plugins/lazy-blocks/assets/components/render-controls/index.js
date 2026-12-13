@@ -2,19 +2,19 @@
  * WordPress dependencies.
  */
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { cloneDeep } from 'lodash';
+
+import { ExternalLink, Notice, PanelBody } from '@wordpress/components';
+import { select } from '@wordpress/data';
 import { Component, Fragment, RawHTML } from '@wordpress/element';
 import { applyFilters } from '@wordpress/hooks';
-import { PanelBody, ExternalLink, Notice } from '@wordpress/components';
-import { select } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
-
+import { cloneDeep } from 'lodash';
+import checkControlValidity from '../../utils/check-control-validity';
 /**
  * Internal dependencies.
  */
 import getControlTypeData from '../../utils/get-control-type-data';
 import getControlValue from '../../utils/get-control-value';
-import checkControlValidity from '../../utils/check-control-validity';
 
 let options = window.lazyblocksGutenberg;
 if (!options || !options.blocks || !options.blocks.length) {
@@ -23,6 +23,14 @@ if (!options || !options.blocks || !options.blocks.length) {
 		blocks: [],
 		controls: {},
 	};
+}
+
+function normalizeControlGroup(group = 'default') {
+	if (group === 'settings') {
+		return 'default';
+	}
+
+	return group;
 }
 
 /**
@@ -131,7 +139,7 @@ export default class RenderControls extends Component {
 	 * Render controls
 	 *
 	 * @param {string}         placement  - controls placement [inspector, content]
-	 * @param {string}         group      - control group [default, styles, advanced]
+	 * @param {string}         group      - control group [default/settings, content, list, styles, advanced]
 	 * @param {string|boolean} childOf    - parent control name.
 	 * @param {number|boolean} childIndex - child index in parent.
 	 *
@@ -143,6 +151,8 @@ export default class RenderControls extends Component {
 		childOf = '',
 		childIndex = false
 	) {
+		group = normalizeControlGroup(group);
+
 		let result = [];
 		const controls = this.getControls(childOf);
 
@@ -207,6 +217,7 @@ export default class RenderControls extends Component {
 			meta,
 		} = this.props;
 		let result = false;
+		const controlGroup = normalizeControlGroup(controlData.group);
 
 		let placementCheck =
 			controlData.type &&
@@ -219,7 +230,7 @@ export default class RenderControls extends Component {
 
 		// Group check.
 		if (placement !== 'content') {
-			placementCheck = placementCheck && controlData.group === group;
+			placementCheck = placementCheck && controlGroup === group;
 		}
 
 		// restrictions.

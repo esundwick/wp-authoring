@@ -1,13 +1,13 @@
 import './editor.scss';
 
+import apiFetch from '@wordpress/api-fetch';
+import { TabPanel } from '@wordpress/components';
+import { useThrottle } from '@wordpress/compose';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 /**
  * WordPress dependencies.
  */
 import { __ } from '@wordpress/i18n';
-import { useEffect, useState, useCallback, useRef } from '@wordpress/element';
-import { TabPanel } from '@wordpress/components';
-import { useThrottle } from '@wordpress/compose';
-import apiFetch from '@wordpress/api-fetch';
 
 export default function CodePreview(props) {
 	const { data, codeContext } = props;
@@ -33,7 +33,9 @@ export default function CodePreview(props) {
 
 	function setIframeContents() {
 		return `
-      <link rel="stylesheet" href="/wp-admin/load-styles.php?load[chunk_0]=common,media,themes" type="text/css" media="all" />
+      ${window.lazyblocksBlockBuilderData.preview_styles
+			.map((href) => `<link rel="stylesheet" href="${href}" />`)
+			.join('')}
       <style>
           html {
               height: auto;
@@ -89,6 +91,9 @@ export default function CodePreview(props) {
 
 	const loadPreview = (loadData, attributes, loadCodeContext) => {
 		if (!loadData) {
+			return;
+		}
+		if (loadData.slug === '') {
 			return;
 		}
 		if (!isMountedRef.current) {

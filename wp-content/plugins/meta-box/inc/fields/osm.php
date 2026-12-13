@@ -12,7 +12,7 @@ class RWMB_OSM_Field extends RWMB_Field {
 		wp_style_add_data( 'rwmb-osm', 'path', RWMB_CSS_DIR . 'osm.css' );
 		wp_enqueue_script( 'rwmb-osm', RWMB_JS_URL . 'osm.js', [ 'jquery', 'jquery-ui-autocomplete', 'leaflet' ], RWMB_VER, true );
 
-		RWMB_Helpers_Field::localize_script_once( 'rwmb-osm', 'RWMB_Osm', [ 
+		RWMB_Helpers_Field::localize_script_once( 'rwmb-osm', 'RWMB_Osm', [
 			'no_results_string' => __( 'No results found', 'meta-box' ),
 		] );
 	}
@@ -37,11 +37,12 @@ class RWMB_OSM_Field extends RWMB_Field {
 		$attributes['value'] = $meta;
 
 		$html .= sprintf(
-			'<div class="rwmb-osm-canvas" data-default-loc="%s" data-region="%s" data-language="%s"></div>
+			'<div class="rwmb-osm-canvas" data-default-loc="%s" data-region="%s" data-language="%s" data-marker_draggable="%s"></div>
 			<input %s>',
 			esc_attr( $field['std'] ),
 			esc_attr( $field['region'] ),
 			esc_attr( $field['language'] ),
+			esc_attr( $field['marker_draggable'] ? 'true' : 'false' ),
 			self::render_attributes( $attributes )
 		);
 
@@ -59,11 +60,12 @@ class RWMB_OSM_Field extends RWMB_Field {
 	 */
 	public static function normalize( $field ) {
 		$field = parent::normalize( $field );
-		$field = wp_parse_args( $field, [ 
-			'std'           => '',
-			'address_field' => '',
-			'language'      => '',
-			'region'        => '',
+		$field = wp_parse_args( $field, [
+			'std'              => '',
+			'address_field'    => '',
+			'language'         => '',
+			'region'           => '',
+			'marker_draggable' => true,
 		] );
 
 		return $field;
@@ -98,13 +100,13 @@ class RWMB_OSM_Field extends RWMB_Field {
 
 	/**
 	 * Format value before render map
-	 * @param mixed $field
-	 * @param mixed $value
-	 * @param mixed $args
-	 * @param mixed $post_id
-	 * @return string
+	 * @param array $field    Field settings.
+	 * @param mixed $value    Field value.
+	 * @param mixed $args     Additional arguments.
+	 * @param mixed $post_id  Post ID.
+	 * @return string HTML.
 	 */
-	public static function format_single_value( $field, $value, $args, $post_id ): string {
+	public static function format_single_value( $field, $value, $args, $post_id ) {
 		return self::render_map( $value, $args );
 	}
 
@@ -112,7 +114,7 @@ class RWMB_OSM_Field extends RWMB_Field {
 	 * Render a map in the frontend.
 	 *
 	 * @param string|array $location The "latitude,longitude[,zoom]" location.
-	 * @param array  $args     Additional arguments for the map.
+	 * @param array        $args     Additional arguments for the map.
 	 *
 	 * @return string
 	 */
@@ -121,6 +123,7 @@ class RWMB_OSM_Field extends RWMB_Field {
 		if ( is_string( $location ) ) {
 			list( $latitude, $longitude, $zoom ) = explode( ',', $location . ',,' );
 		} else {
+			// phpcs:ignore WordPress.PHP.DontExtract.extract_extract
 			extract( $location );
 		}
 
@@ -128,7 +131,7 @@ class RWMB_OSM_Field extends RWMB_Field {
 			return '';
 		}
 
-		$args = wp_parse_args( $args, [ 
+		$args = wp_parse_args( $args, [
 			'latitude'     => $latitude,
 			'longitude'    => $longitude,
 			'width'        => '100%',
@@ -149,10 +152,13 @@ class RWMB_OSM_Field extends RWMB_Field {
 		 * More Open Street Map options
 		 * @link https://leafletjs.com/reference-1.5.0.html#map-option
 		 */
-		$args['js_options'] = wp_parse_args( $args['js_options'], [ 
+		$args['js_options'] = wp_parse_args( $args['js_options'], [
 			// Default to 'zoom' level set in admin, but can be overwritten.
 			'zoom' => $args['zoom'],
 		] );
+
+		// Leaflet renders the info window as HTML.
+		$args['info_window'] = is_string( $args['info_window'] ) ? wp_kses_post( $args['info_window'] ) : '';
 
 		$output = sprintf(
 			'<div class="rwmb-osm-canvas" data-osm_options="%s" style="width:%s;height:%s"></div>',
@@ -165,10 +171,11 @@ class RWMB_OSM_Field extends RWMB_Field {
 
 	private static function enqueue_map_assets() {
 		wp_enqueue_style( 'leaflet', RWMB_JS_URL . 'leaflet/leaflet.css', [], '1.9.4' );
-		wp_style_add_data( 'leaflet', 'path', RWMB_JS_URL . 'leaflet/leaflet.css' );
+		wp_style_add_data( 'leaflet', 'path', RWMB_JS_DIR . 'leaflet/leaflet.css' );
+
 		wp_enqueue_script( 'leaflet', RWMB_JS_URL . 'leaflet/leaflet.js', [], '1.9.4', true );
 		wp_enqueue_style( 'leaflet-gesture-handling', RWMB_JS_URL . 'leaflet/leaflet-gesture-handling.min.css', [ 'leaflet' ], '1.2.2' );
-		wp_style_add_data( 'leaflet-gesture-handling', 'path', RWMB_JS_URL . 'leaflet/leaflet-gesture-handling.min.css' );
-		wp_enqueue_script( 'leaflet-gesture-handling', RWMB_JS_URL . 'leaflet/leaflet-gesture-handling.min.js', [ 'leaflet' ], '1.2.2' );
+		wp_style_add_data( 'leaflet-gesture-handling', 'path', RWMB_JS_DIR . 'leaflet/leaflet-gesture-handling.min.css' );
+		wp_enqueue_script( 'leaflet-gesture-handling', RWMB_JS_URL . 'leaflet/leaflet-gesture-handling.min.js', [ 'leaflet' ], '1.2.2', true );
 	}
 }

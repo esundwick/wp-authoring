@@ -1,34 +1,45 @@
 /**
  * WordPress dependencies.
  */
-import { createBlock } from '@wordpress/blocks';
-import { registerPlugin } from '@wordpress/plugins';
-import { useEffect, useRef } from '@wordpress/element';
-import { useSelect, useDispatch } from '@wordpress/data';
-import { doAction } from '@wordpress/hooks';
+
 import apiFetch from '@wordpress/api-fetch';
+import { createBlock } from '@wordpress/blocks';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { useEffect, useRef } from '@wordpress/element';
+import { doAction } from '@wordpress/hooks';
+import { __ } from '@wordpress/i18n';
+import { registerPlugin } from '@wordpress/plugins';
 
 export default function UpdateEditor() {
 	const {
 		isSavingPost,
 		isAutosavingPost,
 		selectedBlock,
+		selectedBlockClientId,
 		editorSettings,
 		editorMode,
 		blocks,
+		editorBlocks,
 		postId,
+		postType,
 		blockData,
 	} = useSelect((select) => {
 		const {
 			isSavingPost: checkIsSavingPost,
 			isAutosavingPost: checkIsAutosavingPost,
 			getCurrentPostId,
+			getCurrentPostType,
+			getEditorBlocks,
 			getEditorSettings,
 		} = select('core/editor');
 
-		const { getSelectedBlock, getBlocks } = select('core/block-editor');
+		const { getSelectedBlock, getSelectedBlockClientId, getBlocks } =
+			select('core/block-editor');
 
-		const { getEditorMode } = select('core/edit-post');
+		// core/editor has getEditorMode since WP 6.5, core/edit-post keeps a deprecated copy.
+		const { getEditorMode } = select('core/editor').getEditorMode
+			? select('core/editor')
+			: select('core/edit-post');
 
 		const { getBlockData } = select('lazy-blocks/block-data');
 
@@ -36,49 +47,56 @@ export default function UpdateEditor() {
 			isSavingPost: checkIsSavingPost(),
 			isAutosavingPost: checkIsAutosavingPost(),
 			selectedBlock: getSelectedBlock(),
+			selectedBlockClientId: getSelectedBlockClientId(),
 			editorSettings: getEditorSettings(),
 			editorMode: getEditorMode(),
 			blocks: getBlocks(),
+			editorBlocks: getEditorBlocks(),
 			postId: getCurrentPostId(),
+			postType: getCurrentPostType(),
 			blockData: getBlockData(),
 		};
 	}, []);
 
-	const { selectBlock, insertBlocks, resetBlocks } =
-		useDispatch('core/block-editor');
-	const { editPost } = useDispatch('core/editor');
-	const { switchEditorMode } = useDispatch('core/edit-post');
+	const { selectBlock } = useDispatch('core/block-editor');
+	const { editEntityRecord } = useDispatch('core');
+	const editorDispatch = useDispatch('core/editor');
+	const editPostDispatch = useDispatch('core/edit-post');
+	const { editPost } = editorDispatch;
+	const switchEditorMode =
+		editorDispatch.switchEditorMode || editPostDispatch.switchEditorMode;
+	const { createErrorNotice, removeNotice } = useDispatch('core/notices');
 
 	/**
 	 * Force change gutenberg edit mode to Visual.
 	 */
 	useEffect(() => {
 		if (editorSettings.richEditingEnabled && editorMode === 'text') {
-			switchEditorMode();
+			switchEditorMode('visual');
 		}
 	}, [editorSettings, editorMode, switchEditorMode]);
 
 	/**
 	 * Add default block to post if doesn't exist.
 	 */
-	const blocksRestoreBusy = useRef(false);
+	const wasMainBlockSelected = useRef(false);
 	useEffect(() => {
-		if (blocksRestoreBusy.current) {
-			return;
-		}
-
 		const isValidList =
-			blocks.length === 1 &&
-			blocks[0] &&
-			blocks[0].name === 'lzb-block-builder/main';
+			editorBlocks.length === 1 &&
+			editorBlocks[0] &&
+			editorBlocks[0].name === 'lzb-block-builder/main';
 
 		if (!isValidList) {
-			blocksRestoreBusy.current = true;
-			resetBlocks([]);
-			insertBlocks(createBlock('lzb-block-builder/main'));
-			blocksRestoreBusy.current = false;
+			wasMainBlockSelected.current = false;
+			editEntityRecord(
+				'postType',
+				postType,
+				postId,
+				{ blocks: [createBlock('lzb-block-builder/main')] },
+				{ undoIgnore: true }
+			);
 		}
-	}, [blocks, blocksRestoreBusy, resetBlocks, insertBlocks]);
+	}, [editorBlocks, postType, postId, editEntityRecord]);
 
 	/**
 	 * Always select block.
@@ -86,16 +104,14 @@ export default function UpdateEditor() {
 	useEffect(() => {
 		// if selected block, do nothing.
 		if (selectedBlock && selectedBlock.name === 'lzb-block-builder/main') {
+			wasMainBlockSelected.current = true;
 			return;
 		}
 
-		// check if selected post title, also do nothing.
-		// `.editor-post-title.is-selected` is added since WP 5.9
-		if (
-			document.querySelector(
-				'.editor-post-title__block.is-selected, .editor-post-title.is-selected'
-			)
-		) {
+		// If the main block was previously selected and now nothing is selected,
+		// the user likely clicked on the post title or elsewhere.
+		// Don't auto-select in that case (iframe-safe, no DOM queries needed).
+		if (wasMainBlockSelected.current && !selectedBlockClientId) {
 			return;
 		}
 
@@ -108,8 +124,9 @@ export default function UpdateEditor() {
 
 		if (selectBlockId) {
 			selectBlock(selectBlockId);
+			wasMainBlockSelected.current = true;
 		}
-	}, [selectedBlock, blocks, selectBlock]);
+	}, [selectedBlock, selectedBlockClientId, blocks, selectBlock]);
 
 	/**
 	 * Check if post meta data edited and allow to update the post.
@@ -129,7 +146,7 @@ export default function UpdateEditor() {
 		clearTimeout(editorRefreshTimeout.current);
 		editorRefreshTimeout.current = setTimeout(() => {
 			if (defaultBlockData.current !== JSON.stringify(blockData)) {
-				editPost({ edited: new Date() });
+				editPost({ edited: new Date() }, { undoIgnore: true });
 			}
 		}, 150);
 	}, [isSavingPost, isAutosavingPost, blockData, editPost]);
@@ -139,6 +156,7 @@ export default function UpdateEditor() {
 	 */
 	const wasSavingPost = useRef(false);
 	const wasAutosavingPost = useRef(false);
+	const lastSaveRequest = useRef(0);
 	useEffect(() => {
 		const shouldUpdate =
 			wasSavingPost.current &&
@@ -150,6 +168,9 @@ export default function UpdateEditor() {
 		wasAutosavingPost.current = isAutosavingPost;
 
 		if (shouldUpdate) {
+			lastSaveRequest.current += 1;
+			const saveRequest = lastSaveRequest.current;
+
 			apiFetch({
 				path: '/lazy-blocks/v1/update-block-data/',
 				method: 'POST',
@@ -157,10 +178,26 @@ export default function UpdateEditor() {
 					data: blockData,
 					post_id: postId,
 				},
-			}).catch((response) => {
-				// eslint-disable-next-line
-				console.log(response);
-			});
+			})
+				.then(() => {
+					// An older request must not hide the error of a newer one.
+					if (saveRequest === lastSaveRequest.current) {
+						removeNotice('lzb-update-block-data');
+					}
+				})
+				.catch((response) => {
+					createErrorNotice(
+						response?.message ||
+							__(
+								'Block settings could not be saved.',
+								'lazy-blocks'
+							),
+						{
+							id: 'lzb-update-block-data',
+							isDismissible: true,
+						}
+					);
+				});
 		}
 
 		doAction('lzb.constructor.post-change', {
@@ -170,7 +207,14 @@ export default function UpdateEditor() {
 			blockData,
 			postId,
 		});
-	}, [isSavingPost, isAutosavingPost, postId, blockData]);
+	}, [
+		isSavingPost,
+		isAutosavingPost,
+		postId,
+		blockData,
+		createErrorNotice,
+		removeNotice,
+	]);
 
 	return null;
 }

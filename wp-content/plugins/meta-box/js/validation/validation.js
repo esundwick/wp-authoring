@@ -115,6 +115,43 @@
 	};
 
 	/**
+	 * Focus the first invalid field. When the invalid element is hidden (e.g. file_upload's
+	 * hidden input), fall back to focusing the visible error message so the browser scrolls to it.
+	 * Tab switching for fields in inactive tabs is handled by MB Tabs via `after_validate`.
+	 */
+	$.validator.prototype.focusInvalid = function () {
+		if ( ! this.settings.focusInvalid ) {
+			return;
+		}
+
+		try {
+			const element = this.findLastActive() || ( this.errorList.length && this.errorList[ 0 ].element );
+
+			if ( ! element ) {
+				return;
+			}
+
+			const $target = $( element );
+
+			if ( $target.is( ':visible' ) ) {
+				$target
+					.trigger( 'focus' )
+					// Manually trigger focusin; without it, findLastActive won't have anything to find.
+					.trigger( 'focusin' );
+				return;
+			}
+
+			const $error = $target.closest( '.rwmb-input' ).find( 'p.rwmb-error' ).first();
+
+			if ( $error.length && $error.is( ':visible' ) ) {
+				$error.attr( 'tabindex', '-1' ).trigger( 'focus' ).removeAttr( 'tabindex' );
+			}
+		} catch ( e ) {
+			// Ignore IE throwing errors when focusing hidden elements.
+		}
+	};
+
+	/**
 	 * Make jQuery Validation works with multiple inputs with same names.
 	 * Need for file, image fields where users can upload multiple files with same input names.
 	 *
@@ -212,9 +249,8 @@
 		invalidHandler() {
 			this.showMessage();
 			// Group field will automatically expand and show an error warning when collapsing
-			for ( var i = 0; i < this.$form.data( 'validator' ).errorList.length; i++ ) {
-				$( '#' + this.$form.data( 'validator' ).errorList[ i ].element.id ).closest( '.rwmb-group-collapsed' ).removeClass( 'rwmb-group-collapsed' );
-			}
+			const elements = this.$form.data( 'validator' ).errorList.map( error => error.element );
+			$( elements ).closest( '.rwmb-group-collapsed' ).removeClass( 'rwmb-group-collapsed' );
 			// Custom event for showing error fields inside tabs/hidden divs. Use setTimeout() to run after error class is added to inputs.
 			var that = this;
 			setTimeout( function () {
@@ -257,6 +293,20 @@
 				if ( typeof options === 'object' && options.isPreview ) {
 					return globalSavePosts[ that.selector ]( options );
 				}
+				// Re-query the DOM to get current block edit forms.
+				// Blocks can be duplicated and removed, so we need fresh references.
+				that.$form = $( that.selector );
+
+				// No block edit form exists, save directly.
+				if ( !that.$form.length ) {
+					that.removeMessage();
+					return globalSavePosts[ that.selector ]( options );
+				}
+
+				// Refresh validation settings from current DOM elements.
+				that.validationElements = that.$form.find( '.rwmb-validation' );
+				that.getSettings();
+				that.$form.validate( that.settings );
 
 				// Must call savePost() here instead of in submitHandler() because the form has inline onsubmit callback.
 				if ( that.$form.valid() ) {
@@ -290,19 +340,17 @@
 	class TaxonomyValidation extends Validation {
 		init() {
 			const submitButton = $( '#submit' );
+			const validate = () => submitButton.prop( 'disabled', !this.$form.valid() );
 
 			this.$form.validate( {
 				...this.settings,
 				invalidHandler: null,
-				onkeyup: () => {
-					submitButton.prop( 'disabled', !this.$form.valid() );
-				}
+				onkeyup: validate
 			} );
 
-			submitButton.prop( 'disabled', !this.$form.valid() );
-			$( '#tag-name' ).on( 'blur', () => {
-				submitButton.prop( 'disabled', !this.$form.valid() );
-			} );
+			$( '#tag-name' ).on( 'blur', validate );
+			this.$form.on( 'change input', rwmb.inputSelectors, validate );
+			validate();
 		}
 	}
 
