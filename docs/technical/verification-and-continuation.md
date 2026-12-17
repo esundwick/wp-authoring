@@ -68,7 +68,7 @@ The earlier in-app browser showed the sidebar and setup error state but had a bl
 - Recheck `git status` scoped to custom plugin, tests, scripts, and docs, then inspect wider changes without overwriting them.
 - Confirm versions and active plugins from the actual environment; do not assume the dated handoff remains current.
 - Read requirements sections 12–14 chronologically: section 14 supersedes earlier statements limiting the adapter to the reviewer/notes alone.
-- For routing work, keep free-only selection and failure-closed behavior unless the user explicitly changes that policy.
+- For routing work, preserve the free-only default when no paid-route key is configured, the administrator-selected routing order, and at most one eligible fallback within the original request budget. Surface the final failure. The [current routing guide](openrouter-routing.md) supersedes historical free-only restrictions.
 - For upstream updates, run actual-builder fixtures before live checks; inspect hook and SDK signature changes.
 - For live checks, use a small synthetic prompt and report what was actually exercised. Do not log credentials or unpublished content.
 - Inspect staged paths before committing. Evan requested the attribution `Implemented by Codex.` for implementation commits authored by Codex.
@@ -79,7 +79,7 @@ The earlier in-app browser showed the sidebar and setup error state but had a bl
 - Verify full browser interactions and sustained/free-tier behavior.
 - Before existing-site deployment, evaluate roles, custom post types, custom blocks, server/runtime versions, and provider data policy.
 - Shared review history, collaboration/assignments, persistent audit trail, analytics, external agents/MCP, link fetching, and automatic publication are outside the current implementation.
-- All text tools share a fixed token cap; there is no chunking, streaming, global request scheduler, or retry strategy.
+- All text tools share a fixed token cap; there is no chunking, streaming, or global request scheduler. Configured routing allows one eligible fallback within the original request budget.
 - The custom REST route accepts post/page records of any status if the caller can edit them; add a status restriction only if the intended product scope requires it.
 - The setup script does not install/activate every optional AI feature dependency. Preserve that distinction when improving onboarding.
 

@@ -1,21 +1,35 @@
 # WordPress editorial AI playground
 
-A local WordPress 7.1.5 install with a portable **Editorial Reviewer** plugin. Editors request feedback on links and newsletter callouts; feedback never edits or publishes the draft.
+A local WordPress 7.1.5 playground for editorial workflows inside the block editor.
+
+- **Editorial Reviewer:** editors request feedback on links and newsletter callouts; feedback never edits or publishes the draft.
+- **OpenRouter routing:** the reviewer and supported native AI text tools share configurable free/paid routing.
+- **Internal Guides:** administrators write and save guides; Editors read and search the admin-only library while retaining their normal Post permissions. See the [Internal Guides README](wp-content/plugins/internal-guides/README.md) for activation, access rules, and tests.
 
 ## Technical handoff
 
-See [the agent handoff](docs/technical/README.md) for architecture, API contracts, shared routing, local operations, test coverage, and continuation notes.
+Start with [AGENTS.md](AGENTS.md) for project decisions and resuming work on `main`. See [the agent handoff](docs/technical/README.md) for architecture, API contracts, shared routing, local operations, test coverage, and continuation notes.
 
 ## Start locally
 
-Requires PHP 8.2+ with SQLite/PDO SQLite, curl, mbstring, DOM and JSON. Tested with PHP 8.5.12. From this repository:
+Requires PHP 8.2+ with SQLite/PDO SQLite, curl, mbstring, DOM and JSON. Earlier checks used PHP 8.5.12; verify the installed runtime. Node and Python 3 are needed for the frontend-state and router tests.
+
+**Existing installation:** first check http://127.0.0.1:8080/wp-admin/. If the site is not running, start it from the repository root:
+
+```sh
+sh scripts/dev.sh
+```
+
+**First-time setup:** read [local development](docs/technical/local-development.md), then run:
 
 ```sh
 sh scripts/setup-local.sh
 sh scripts/dev.sh
 ```
 
-Open http://127.0.0.1:8080/wp-admin/ and sign in as `editorial-admin` with the password chosen during setup. Existing local login details are in ignored `.local/login.txt`. Stop the foreground server with Ctrl-C. Setup is repeatable; it will not reset a database. The local runtime suppresses PHP deprecation notices from upstream dependencies, but still reports errors and warnings. Its 60-second PHP execution budget allows the full 45-second AI request timeout.
+Setup preserves an existing database, but activates Editorial Reviewer and the OpenRouter provider, switches the theme to Twenty Twenty-Five, and seeds the example draft if absent. It does not activate Internal Guides or the native AI plugin; enable those under Plugins when needed. Avoid rerunning setup merely to restart the server.
+
+Open http://127.0.0.1:8080/wp-admin/ and sign in as `editorial-admin` with the password chosen during setup. Existing local login details may be in ignored `.local/login.txt`; setup does not create that file. Stop the foreground server with Ctrl-C. Setup is repeatable; it will not reset a database. The local runtime suppresses PHP deprecation notices from upstream dependencies, but still reports errors and warnings. Its 60-second PHP execution budget allows the full 45-second AI request timeout.
 
 The original `wp-content/database/.ht.sqlite` is preserved. The playground uses `.local/database/playground.sqlite`; backups are in `.local/backups`. Do not run PHP's bare server without the supplied router: it blocks databases, configuration and other private paths. Local configuration is in ignored `wp-config-local.php`. This setup is for loopback development only.
 
@@ -46,7 +60,7 @@ Run these only in this local playground. The provider test substitutes HTTP resp
 
 Core files were checked against WordPress.org's 7.1.5 checksums. SQLite integration and the provider plugins come from the official plugin directory. Existing unrelated plugins remain installed and inactive. Obsolete core files were moved to `.local/backups/obsolete-core` during the upgrade.
 
-The portable code lives in `wp-content/plugins/editorial-reviewer`. Before installing on the team's existing instance, inspect its WordPress/PHP versions, editorial roles, custom blocks and provider policy.
+Project-owned plugins live in `wp-content/plugins/editorial-reviewer` and `wp-content/plugins/internal-guides`. The installed OpenRouter provider also contains project-specific routing settings in `wp-content/plugins/ai-provider-for-openrouter/src/routing-settings.php`; preserve those changes during upstream updates. Before installing on the team's existing instance, inspect its WordPress/PHP versions, editorial roles, custom blocks and provider policy.
 
 ## OpenRouter routing
 
